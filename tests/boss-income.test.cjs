@@ -24,6 +24,7 @@ const context = {
 };
 vm.createContext(context);
 vm.runInContext(fs.readFileSync(path.join(__dirname, '../json_storage.js'), 'utf8'), context);
+vm.runInContext(fs.readFileSync(path.join(__dirname, '../boss_income.js'), 'utf8'), context);
 vm.runInContext(script.replace(/  renderAll\(\);\s*autoRefreshCharacterCompletions\(\);\s*hydrateMissingCharacterProfiles\(\);\s*\}\)\(\);\s*$/, `
   globalThis.engine = {normalizeCharacter, charTotals, applyPreset, parseSchedulerBosses, trueFlag: BossSchedule.isTrue, describeApiError, BOSS_DATA, validParty, escapeHtml, characterBossIcon, weeklyCompletionHtml,
     partyControlsHtml, characterWeeklyIncomeHtml, allWeeklyComplete, apiLinkBadgeHtml, characterProfileHtml, reorderCharacters, normalizeCharacterImage, syncSchedulerBosses, describeSyncChanges, visibleBosses, setBossView(v){ bossView = v; resetKeptBosses(); },

@@ -954,6 +954,93 @@ window.SiteHelpData = {
       }
     ]
   },
+  "nickname_lookup.html": {
+    "tabs": [
+      {
+        "label": "직접 입력",
+        "steps": [
+          {
+            "title": "닉네임 고르기",
+            "image": "capture-guide/nickname_lookup/direct.png",
+            "text": "조회할 한글 두 글자 이름을 입력하세요.",
+            "alt": "예시 닉네임 두 개가 담긴 입력칸",
+            "width": 617,
+            "height": 218
+          },
+          {
+            "title": "닉네임 조회하기",
+            "image": "capture-guide/nickname_lookup/direct-lookup.png",
+            "text": "입력한 닉네임을 조회하세요.",
+            "alt": "넥슨 API 키 설정 링크와 닉네임 조회 버튼",
+            "width": 617,
+            "height": 141
+          },
+          {
+            "title": "닉네임 상태 확인하기",
+            "image": "capture-guide/nickname_lookup/direct-result.png",
+            "text": "닉네임 아래의 상태를 확인하세요.",
+            "alt": "이미 사용 중과 API에서 찾지 못함으로 표시된 예시 닉네임",
+            "width": 617,
+            "height": 137
+          }
+        ]
+      },
+      {
+        "label": "랜덤 조회",
+        "steps": [
+          {
+            "title": "랜덤 후보 조회하기",
+            "image": "capture-guide/nickname_lookup/random-lookup.png",
+            "text": "랜덤 10개 만들고 조회를 누르세요.",
+            "alt": "닉네임 조회 옆의 랜덤 10개 만들고 조회 버튼",
+            "width": 617,
+            "height": 141
+          },
+          {
+            "title": "찾은 후보 확인하기",
+            "image": "capture-guide/nickname_lookup/random-result.png",
+            "text": "후보를 복사해 게임에서 확인하세요.",
+            "alt": "API에서 찾지 못한 랜덤 후보 두 개와 복사 버튼",
+            "width": 617,
+            "height": 413
+          }
+        ]
+      },
+      {
+        "label": "조합 탐색",
+        "steps": [
+          {
+            "title": "첫 글자와 끝 글자 고르기",
+            "image": "capture-guide/nickname_lookup/range.png",
+            "text": "글자를 비우면 모든 음절을 조합합니다.",
+            "alt": "첫 글자와 끝 글자 입력칸과 받침 조건",
+            "width": 617,
+            "height": 263
+          },
+          {
+            "title": "페이지 고르고 조회하기",
+            "image": "capture-guide/nickname_lookup/range-lookup.png",
+            "text": "페이지를 고른 뒤 닉네임을 조회하세요.",
+            "alt": "페이지 이동 기능과 닉네임 조회 버튼",
+            "width": 626,
+            "height": 566
+          },
+          {
+            "title": "게임에서 후보 확인하기",
+            "image": "capture-guide/nickname_lookup/range-result.png",
+            "text": "후보를 복사해 게임에서 확인하세요.",
+            "alt": "조합 탐색에서 조회한 예시 닉네임의 결과",
+            "width": 453,
+            "height": 308
+          }
+        ]
+      }
+    ],
+    "notes": [
+      "조회가 중단되면 같은 입력으로 남은 닉네임부터 이어서 확인합니다.",
+      "최근 조회 한 묶음을 이 브라우저에 최대 30일간 저장합니다."
+    ]
+  },
   "boss_income_calc.html": {
     "steps": [
       {
@@ -1176,6 +1263,42 @@ window.SiteHelpData = {
       "시세는 실시간 조회값이 아니라 직접 입력한 값입니다.",
       "모든 메소가 같은 시세로 거래된다고 가정하며 거래 한도와 체결 대기 시간은 반영하지 않습니다.",
       "손익분기 판매 시세는 정수로 올림해 표시합니다."
+    ]
+  },
+  "meso_goal.html": {
+    "steps": [
+      {
+        "title": "목표 금액 입력하기",
+        "image": "capture-guide/meso_goal/goal.png",
+        "text": "50을 입력하면 목표는 50억 메소입니다.",
+        "alt": "목표 금액 50과 시작 보유 메소 입력칸",
+        "width": 659,
+        "height": 348
+      },
+      {
+        "title": "사냥 계획 입력하기",
+        "image": "capture-guide/meso_goal/schedule.png",
+        "text": "하루 소재와 주간 사냥 일수를 적으세요.",
+        "alt": "하루 1.5소재와 주 3일을 입력한 사냥 계획",
+        "width": 659,
+        "height": 350
+      },
+      {
+        "title": "달성일과 수익 확인하기",
+        "image": "capture-guide/meso_goal/result.png",
+        "text": "달성일과 주간 합계를 보세요.",
+        "alt": "예상 달성일까지 남은 기간과 사냥 및 보스의 주간 합계",
+        "width": 659,
+        "height": 968
+      },
+      {
+        "title": "실제 수익 기록하기",
+        "image": "capture-guide/meso_goal/diary.png",
+        "text": "저장한 수익을 보유 메소에 더합니다.",
+        "alt": "실제 수익과 오늘 한 소재를 적은 뒤 일지를 남기는 화면",
+        "width": 659,
+        "height": 551
+      }
     ]
   },
   "hunting_calc.html": {

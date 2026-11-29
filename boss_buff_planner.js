@@ -510,7 +510,7 @@
   // 선택한 캐릭터가 공용 환산 배율에 등록돼 있으면 그 보스·난이도 기록을 배율 기본값으로 쓴다.
   // 우선순위: 파티 환산 합계 → 직접 입력 → 공용 환산 배율 → 이 화면에 저장한 배율.
   // 캡처로 배율을 넣는 기능은 공용 환산 배율 화면에만 두어, 한 번 등록하면 동선·파티에 함께 반영되게 한다.
-  var sharedRates = Object.create(null), sharedRateName = '', sharedRateLoaded = false, sharedRegistered = false, sharedRateAt = '';
+  var sharedRates = Object.create(null), sharedRateName = '', sharedRateLoaded = false, sharedRegistered = false, sharedRateAt = '', sharedRateFailed = false;
   function collectSharedRates(name, store) {
     var found = Object.create(null);
     var s = (store && Array.isArray(store.snapshots) ? store.snapshots : []).find(function (x) { return x.characterName === name && x.preset === '00000'; });
@@ -625,7 +625,7 @@
     if (sharedRateName && sharedRateLoaded && Object.keys(sharedRates).length) {
       var used = visible.filter(function (b) { return rateSource(b) === 'shared'; }).length;
       var date = sharedDate();
-      badges.push(rateBadge('공용 환산 배율 사용', sharedRateName + (date ? ' · ' + date + ' 기록' : ''), '동선 보스 ' + used + '마리의 배율을 공용 환산 배율로 채웠습니다. 직접 고치면 고친 값을 씁니다.', 'shared'));
+      if (used) badges.push(rateBadge('공용 환산 배율 사용', sharedRateName + (date ? ' · ' + date + ' 기록' : ''), '동선 보스 ' + used + '마리의 배율을 공용 환산 배율로 채웠습니다. 직접 고치면 고친 값을 씁니다.', 'shared'));
     }
     var manual = visible.filter(function (b) { return rateSource(b) === 'manual'; }).length;
     if (manual) badges.push(rateBadge('직접 입력 ' + manual + '마리', '직접 입력한 배율을 쓰는 보스', '공용 값으로 되돌리려면 이름 옆 공용 버튼이나 목록 관리를 쓰세요.', 'manual'));
@@ -644,17 +644,20 @@
     var missing = known && sharedRegistered ? visible.filter(function (b) { return rateSource(b) === 'saved' && bossIdOf(b); }).length : 0;
     link.href = 'shared_boss_rates.html' + (name ? '?name=' + encodeURIComponent(name) : '');
     link.textContent = known && sharedRegistered ? '공용 환산 배율에서 갱신' : '공용 환산 배율에 등록';
-    text.textContent = known && !sharedRegistered
-      ? '공용 환산 배율에 ' + name + ' 캐릭터를 캡처로 등록하면 그 배율을 이 동선과 파티에 기본값으로 씁니다.'
+    text.textContent = name && sharedRateFailed
+      ? (known ? '공용 배율 갱신에 실패했습니다. 이전에 불러온 값을 사용 중입니다. ' : '공용 배율을 불러오지 못했습니다. 배율이나 시간을 직접 입력할 수 있습니다. ') + '캐릭터를 다시 선택하면 재시도합니다.'
+      : name && !known ? '공용 환산 배율을 불러오는 중…'
+      : known && !sharedRegistered
+      ? name + ' 닉네임에 등록된 공용 배율이 없습니다. 배율이나 시간을 직접 입력하거나 캡처로 등록하세요.'
       : missing
         ? '공용 환산 배율에 기록이 없는 동선 보스가 ' + missing + '개 있습니다. 캡처로 등록하면 이 동선과 파티에 함께 쓰입니다.'
         : '배율 캡처 등록은 공용 환산 배율에서 합니다. 등록한 배율은 이 동선과 파티에 함께 쓰입니다.';
-    box.classList.toggle('attention', known && (!sharedRegistered || missing > 0));
+    box.classList.toggle('attention', sharedRateFailed || (known && (!sharedRegistered || missing > 0)));
   }
   function loadPartyRates() {
-    var name = (activeProfile || charInput.value || '').trim(), request = ++partyRequest;
+    var name = activeProfile, request = ++partyRequest;
     if (sharedRateName !== name) {
-      sharedRates = Object.create(null); sharedRateName = name; sharedRateLoaded = false; sharedRegistered = false; sharedRateAt = '';
+      sharedRates = Object.create(null); sharedRateName = name; sharedRateLoaded = false; sharedRegistered = false; sharedRateAt = ''; sharedRateFailed = false;
       partyRates = Object.create(null); pendingParties = Object.create(null);
       partyStatus(null);
     }
@@ -670,6 +673,7 @@
         var result = collectPartyRates(name, local, shared, res[1]);
         partyRates = result.rates;
         pendingParties = result.pending;
+        sharedRateFailed = !res[1];
         // 공용 배율을 못 불러오면 직전에 받은 같은 캐릭터 값을 그대로 둔다.
         if (res[1]) {
           var own = collectSharedRates(name, res[1]);
@@ -1101,8 +1105,8 @@
   }
   function refreshKeyState() {
     keyState.innerHTML = (window.NexonKey && NexonKey.has())
-      ? '<span>API 키 등록됨 ✓</span><a href="index.html#apiKey">키 변경</a>'
-      : '<span>불러오기에는 넥슨 오픈 API 키가 필요합니다.</span><a href="index.html#apiKey">API 키 등록</a>';
+      ? '<span>내 계정 캐릭터의 완료 상태를 자동으로 확인합니다.</span><a href="index.html#apiKey">키 변경</a>'
+      : '<span>API 키를 등록하면 내 계정 캐릭터의 완료 상태를 자동으로 확인합니다.</span><a href="index.html#apiKey">API 키 등록</a>';
   }
   function apiGet(path, params) {
     return NexonApi.browser.get(path, params, { cache: 'no-store' });
@@ -1208,58 +1212,61 @@
 
   function importCharacter(refresh) {
     var inputName = (charInput.value || '').trim();
-    var name = (refresh && activeProfile) || inputName;
-    var status = refresh ? schedulerStatus : fetchStatus;
+    var name = refresh ? activeProfile : inputName;
     if (pendingCharacter === name && name) return;
     if (!name) {
-      setStatus(refresh ? '캐릭터 검색에서 캐릭터를 먼저 선택하세요.' : '캐릭터 이름을 입력하세요.', 'err', status);
+      setStatus(refresh ? '캐릭터 검색에서 캐릭터를 먼저 선택하세요.' : '캐릭터 이름을 입력하세요.', 'err', refresh ? schedulerStatus : fetchStatus);
       if (!refresh) charInput.focus();
       return;
     }
-    if (!window.NexonKey || !NexonKey.has()) {
-      setStatus('먼저 홈에서 넥슨 오픈 API 키를 등록하세요.', 'err', status);
-      return;
-    }
-    var refreshActive = refresh && activeProfile === name;
     var requestId = ++characterRequestId;
-    setCharacterLoading(name);
-    setStatus('', null, refresh ? fetchStatus : schedulerStatus);
-    setStatus(name + ' 스케줄러를 불러오는 중…', null, status);
     var selectedOcid = name === inputName ? charInput.dataset.accountOcid : '';
-    return (selectedOcid ? Promise.resolve({ ocid:selectedOcid }) : apiGet('/id', { character_name: name }))
+    var savedProfile = profiles.find(function (p) { return p.name === name; });
+    var initialBosses, rates;
+    setCharacterLoading(name);
+    if (!refresh) {
+      setStatus('');
+      if (activeProfile !== name) state = savedProfile ? loadState(savedProfile.state) : defaultState();
+      if (!savedProfile) initialBosses = JSON.stringify(state.bosses);
+      rememberProfile(name);
+      renderCharacterProfile(savedProfile && savedProfile.character);
+      syncProfileInputs();
+      if (saveState()) {
+        try { localStorage.setItem('bossBuffPlanner.lastChar', name); } catch (err) {}
+      }
+      renderProfiles();
+      rates = loadPartyRates();
+      renderAll();
+    }
+    if (!window.NexonKey || !NexonKey.has()) {
+      setStatus('완료 상태를 직접 체크할 수 있습니다. 자동으로 확인하려면 넥슨 API 키를 등록하세요.', null, schedulerStatus);
+      return Promise.resolve(rates).finally(function () { if (requestId === characterRequestId) setCharacterLoading(''); });
+    }
+    setStatus(name + ' 스케줄러를 불러오는 중…', null, schedulerStatus);
+    var scheduler = (selectedOcid ? Promise.resolve({ ocid:selectedOcid }) : apiGet('/id', { character_name: name }))
       .then(null, function (e) { e.stage = 'id'; throw e; })
       .then(function (r) {
         if (!r || !r.ocid) throw new Error('캐릭터 식별자(OCID)를 받지 못했습니다.');
         return Promise.all([
           apiGet('/scheduler/character-state', { ocid: r.ocid })
             .then(null, function (e) { e.stage = 'scheduler'; throw e; }),
-          refreshActive ? null : apiGet('/character/basic', { ocid: r.ocid }).then(null, function () { return null; })
+          refresh ? null : apiGet('/character/basic', { ocid: r.ocid }).then(null, function () { return null; })
         ]);
       })
       .then(function (results) {
         if (requestId !== characterRequestId) return;
-        if (!refreshActive && (charInput.value || '').trim() !== name) {
-          setStatus('', null, status);
-          return;
-        }
         var data = results[0];
         if (!data || !Array.isArray(data.boss_contents)) throw new Error('스케줄러 응답에 보스 목록이 없습니다.');
         var characterProfile = normalizeCharacterProfile(results[1], name);
-        var savedProfile = profiles.find(function(p){ return p.name === name; });
-        if (activeProfile !== name) state = savedProfile ? loadState(savedProfile.state) : defaultState();
         var parsed = bossesFromScheduler(data);
         var previousDifficulties = new Map(state.bosses.map(function (b) { return [b.name, b.diff]; }));
-        state.bosses = mergeSchedulerBosses(parsed.bosses, !!savedProfile || activeProfile === name, refresh);
+        var preserveSelection = !initialBosses || initialBosses !== JSON.stringify(state.bosses);
+        state.bosses = mergeSchedulerBosses(parsed.bosses, preserveSelection, refresh);
         state.schedulerUpdatedAt = Date.now();
-        if (!refreshActive) {
-          renderCharacterProfile(characterProfile || (savedProfile && savedProfile.character));
-          syncProfileInputs();
-        }
+        if (characterProfile) renderCharacterProfile(characterProfile);
         rememberProfile(name, characterProfile);
         var saved = saveState();
         renderAll();
-        loadPartyRates();
-        if (!refreshActive) renderProfiles();
         var done = state.bosses.filter(function (b) { return b.registered && b.completed; }).length;
         var changed = state.bosses.filter(function (b) {
           return b.registered && previousDifficulties.has(b.name) && previousDifficulties.get(b.name) !== b.diff;
@@ -1268,16 +1275,20 @@
           ? '등록 보스 ' + parsed.bosses.length + '마리 중 ' + done + '마리 완료.'
           : '스케줄러에 등록된 주간·월간 보스가 없습니다.';
         if (refresh && changed.length) summary += ' 난이도가 바뀐 ' + changed.join(', ') + '의 배율을 확인하세요.';
-        setStatus((saved ? name + ' 스케줄러 갱신 완료. ' : '스케줄러를 갱신했지만 브라우저에 저장하지 못했습니다. ') + summary, saved ? 'ok' : 'err', status);
-        try { localStorage.setItem('bossBuffPlanner.lastChar', name); } catch (err) {}
+        setStatus((saved ? name + ' 스케줄러 갱신 완료. ' : '스케줄러를 갱신했지만 브라우저에 저장하지 못했습니다. ') + summary, saved ? 'ok' : 'err', schedulerStatus);
       })
       .catch(function (err) {
         if (requestId !== characterRequestId) return;
         var previous = activeProfile === name && state.schedulerUpdatedAt;
         var time = previous ? new Date(previous).toLocaleString('ko-KR', { dateStyle:'short', timeStyle:'short', timeZone:'Asia/Seoul' }) : '';
+        if (err && err.stage === 'scheduler' && err.code === 'OPENAPI00002' && !time) {
+          setStatus('이 캐릭터의 완료 상태는 직접 체크할 수 있습니다. 자동 확인은 API 키를 발급한 계정의 캐릭터에서 지원됩니다.', null, schedulerStatus);
+          return;
+        }
         setStatus('갱신 실패. ' + describeApiError(err, err && err.stage) +
-          (time ? ' 마지막 갱신 ' + time + '.' : '') + ' 다시 시도하세요.', 'err', status);
-      })
+          (time ? ' 마지막 갱신 ' + time + '.' : ' 완료 상태를 직접 체크할 수 있습니다.') + ' 다시 시도하세요.', 'err', schedulerStatus);
+      });
+    return Promise.all([rates, scheduler])
       .finally(function () { if (requestId === characterRequestId) setCharacterLoading(''); });
   }
   refreshSchedulerBtn.addEventListener('click', function () { return importCharacter(true); });
@@ -1306,13 +1317,8 @@
       var b = document.createElement('button'); b.type = 'button'; b.className = 'nx-character-chip-name';
       b.textContent = p.name; b.setAttribute('aria-pressed', String(p.name === activeProfile));
       b.addEventListener('click', function(){
-        activeProfile = p.name; state = loadState(p.state);
         selectProfileCharacter(p);
-        renderCharacterProfile(p.character);
-        syncProfileInputs(); saveState(); renderAll(); renderProfiles(); loadPartyRates();
-        // API 키가 있으면 스케줄러에서 보스·난이도·완료 여부를 바로 새로 받는다(배율은 같은 보스·난이도면 유지).
-        if (window.NexonKey && NexonKey.has()) importCharacter();
-        else setStatus('저장한 배율과 보스 선택을 불러왔습니다. 최신 보스 목록은 API 키를 등록하면 바로 받아옵니다.', 'ok');
+        importCharacter();
       });
       var del = document.createElement('button'); del.type = 'button'; del.className = 'nx-character-chip-x'; del.textContent = '×';
       del.setAttribute('aria-label', p.name + ' 저장 삭제');
@@ -1324,14 +1330,20 @@
           setStatus('');
           setStatus('', null, schedulerStatus);
         }
-        if(activeProfile === p.name) { activeProfile = ''; renderCharacterProfile(null); }
+        if (activeProfile === p.name) {
+          activeProfile = '';
+          renderCharacterProfile(null);
+          setStatus('', null, schedulerStatus);
+          try { localStorage.removeItem('bossBuffPlanner.lastChar'); } catch (err) {}
+          loadPartyRates();
+        }
         JsonStorage.local.write(PROFILE_STORE, profiles);
         renderProfiles();
       });
       group.append(b, del); profileBar.append(group);
     });
   }
-  function selectProfileCharacter(profile, notify) {
+  function selectProfileCharacter(profile) {
     // 이전 캐릭터를 조회하던 응답이 새로 고른 저장 프로필을 덮지 않게 한다.
     characterRequestId++;
     setCharacterLoading('');
@@ -1339,26 +1351,22 @@
     charInput.value = profile.name;
     charInput.removeAttribute('data-account-ocid');
     charInput.removeAttribute('data-account-world');
-    if (characterPicker) characterPicker.selectCharacter({name:profile.name, world:profile.character && profile.character.worldName || ''}, {notify:!!notify});
-    try { localStorage.setItem('bossBuffPlanner.lastChar', profile.name); } catch (err) {}
+    if (characterPicker) characterPicker.selectCharacter({name:profile.name, world:profile.character && profile.character.worldName || ''}, {notify:false});
   }
   renderProfiles();
   var initialProfile = profiles.find(function(p){ return p.name === charInput.value; });
   if (initialProfile) {
-    activeProfile = initialProfile.name;
-    state = loadState(initialProfile.state);
-    selectProfileCharacter(initialProfile, true);
-    renderCharacterProfile(initialProfile.character);
-    syncProfileInputs();
-    renderProfiles();
+    selectProfileCharacter(initialProfile);
+    importCharacter();
   }
   refreshKeyState();
   // 다른 탭의 파티 보스 스케줄러나 공용 환산 배율에서 바뀌면 파티 배율을 다시 맞춘다.
   if (typeof window.addEventListener === 'function') {
-    window.addEventListener('storage', function (e) { if (e.key === PARTY_STORE || e.key === 'sharedBossRates.changed') loadPartyRates(); });
+    window.addEventListener('storage', function (e) {
+      if (e.key === PARTY_STORE || e.key === 'sharedBossRates.changed') loadPartyRates();
+      if (window.NexonKey && e.key === NexonKey.STORAGE_KEY) refreshKeyState();
+    });
     window.addEventListener('focus', function () { loadPartyRates(); });
   }
-  loadPartyRates();
-
   renderAll();
 })();

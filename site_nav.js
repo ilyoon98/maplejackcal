@@ -4,14 +4,16 @@ window.SiteNavigation = {
   categories: [
       ['장비 강화', ['trace_calc.html','starforce_calc.html','cube_calc.html','soul_calc.html','flame_calc.html','item_craft_calc.html','authentic_symbol_calc.html'], 'calc'],
       ['보스', ['boss_income_calc.html','boss_buff_planner.html','party_boss_scheduler.html','shared_boss_rates.html'], 'calc'],
-      ['재화 · 성장', ['trade_margin_calc.html','meso_market_calc.html','hunting_calc.html','accessory_planner.html','wealth_elixir_calc.html','coin_shop_calc.html'], 'calc'],
+      ['재화 · 성장', ['trade_margin_calc.html','meso_market_calc.html','hunting_calc.html','meso_goal.html','accessory_planner.html','wealth_elixir_calc.html','coin_shop_calc.html'], 'calc'],
       ['강화 시뮬레이터', ['cube_play.html','starforce_play.html','soul_play.html'], 'play'],
       ['뽑기 시뮬레이터', ['pet_gacha.html','boutique_gacha.html','seedring_gacha.html'], 'play'],
       ['미니게임', ['herb_idle.html'], 'play'],
-      ['기록', ['access_log.html'], 'calc']
+      ['기록', ['access_log.html'], 'calc'],
+      ['캐릭터', ['nickname_lookup.html'], 'calc']
     ],
   menuItems: {
     'access_log.html': ['접속 기록', '이벤트 기간 접속일 한 줄 그래프'],
+    'nickname_lookup.html': ['두 글자 닉네임 찾기', '한글 조합 탐색과 캐릭터명 조회'],
     'trace_calc.html': ['주흔 기댓값 계산기', '기대 메소·시도 횟수'],
     'starforce_calc.html': ['스타포스 기댓값 계산기', '목표 성까지 기대 메소·파괴'],
     'cube_calc.html': ['큐브 잠재능력 계산기', '등급 상승부터 목표 옵션까지 기대 메소와 예산'],
@@ -26,6 +28,7 @@ window.SiteNavigation = {
     'trade_margin_calc.html': ['되팔기 손익 계산기', '본전 판매가와 수수료 제외 순이익'],
     'meso_market_calc.html': ['메소마켓 시세 계산기', '거래 방식별 실수령 비교'],
     'hunting_calc.html': ['아이템 획득량 계산기', '30분 사냥 조각·메소'],
+    'meso_goal.html': ['메소 목표 일지', '주간 수익으로 예상 달성일 계산'],
     'accessory_planner.html': ['장신구 맞추기', '9부위 드랍·메획 배치'],
     'wealth_elixir_calc.html': ['재물 비약 제작 계산기', '씨앗·오일·비약 가격 비교'],
     'coin_shop_calc.html': ['이벤트 코인샵 계산기', '주차별 구매 계획'],
@@ -37,11 +40,12 @@ window.SiteNavigation = {
     'seedring_gacha.html': ['시드링 시뮬레이터', '보스 반지 상자 가상 뽑기'],
     'herb_idle.html': ['달빛 약초 채집소', '약초 채집·가공·판매']
   },
-  releases: { 'access_log.html': '2026-10-20', 'hunting_calc.html': '2026-09-30', 'flame_calc.html': '2026-09-30', 'wealth_elixir_calc.html': '2026-10-02', 'herb_idle.html': '2026-10-02', 'party_boss_scheduler.html': '2026-11-07', 'shared_boss_rates.html': '2026-11-07', 'accessory_planner.html': '2026-11-07', 'soul_calc.html': '2026-11-24', 'soul_play.html': '2026-11-24' },
+  releases: { 'access_log.html': '2026-10-20', 'hunting_calc.html': '2026-09-30', 'flame_calc.html': '2026-09-30', 'wealth_elixir_calc.html': '2026-10-02', 'herb_idle.html': '2026-10-02', 'party_boss_scheduler.html': '2026-11-07', 'shared_boss_rates.html': '2026-11-07', 'accessory_planner.html': '2026-11-07', 'soul_calc.html': '2026-11-24', 'soul_play.html': '2026-11-24', 'nickname_lookup.html': '2026-11-29', 'meso_goal.html': '2026-11-29' },
   newDays: 30,
   // 메뉴와 홈 카드에 쓰는 게임 아이템 아이콘. 새 페이지를 추가하면 여기에도 넣는다.
   icons: {
     'access_log.html': 'icons/home/신문기사.webp',
+    'nickname_lookup.html': 'icons/home/감정돋보기.webp',
     'index.html': 'icons/home/단풍잎.webp',
     'starforce_history.html': 'icons/home/탐정수첩.webp',
     'trace_calc.html': 'icons/home/주문의흔적.webp',
@@ -58,6 +62,7 @@ window.SiteNavigation = {
     'trade_margin_calc.html': 'icons/home/메소주머니.webp',
     'meso_market_calc.html': 'icons/home/메이플포인트.webp',
     'hunting_calc.html': 'icons/home/솔에르다조각.webp',
+    'meso_goal.html': 'icons/home/메소주머니.webp',
     'accessory_planner.html': 'icons/coin-shop/이벤트링.webp',
     'wealth_elixir_calc.html': 'icons/craft/소형재물획득의비약.webp',
     'coin_shop_calc.html': 'icons/home/반짝이는메이플코인.webp',

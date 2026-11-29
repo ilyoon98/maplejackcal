@@ -1,0 +1,264 @@
+'use strict';
+
+const assert = require('node:assert/strict');
+const path = require('node:path');
+const fs = require('node:fs/promises');
+const { chromium } = require('playwright-core');
+
+const root = path.resolve(__dirname, '..');
+const base = 'http://meso-goal.test';
+const goalUrl = base + '/meso_goal.html';
+const kstToday = '2026-11-29T14:00:00+09:00';
+const bossPlan = { characters: [
+  { name: '첫째', bosses: { '스우': { diffIdx: 0, party: 2 }, '검은 마법사': { diffIdx: 0, party: 1, complete: true } } },
+  { name: '둘째', bosses: { '스우': { diffIdx: 0, party: 1, complete: true } } }
+] };
+const hunting = { ...require('../hunting_income.js').defaults, monster: 260, sixMinuteKills: 1000, fragmentPrice: 0 };
+const option = (drop, meso) => ({ potential_option_1: '아이템 드롭률 : +' + drop + '%', potential_option_2: '메소 획득량 : +' + meso + '%' });
+const equipment = {
+  preset_no: 1,
+  item_equipment: [option(20, 20), option(20, 20)],
+  item_equipment_preset_2: [option(20, 20), option(20, 20), option(20, 20)],
+  item_equipment_preset_3: [option(40, 20), option(40, 20), option(40, 0)]
+};
+const abilities = {
+  preset_no: 1,
+  ability_info: [{ ability_value: '공격력 +30' }],
+  ability_preset_2: { ability_info: [{ ability_value: '메소 획득량 20% 증가' }] }
+};
+
+async function main() {
+  const browser = await chromium.launch({ channel: process.env.PLAYWRIGHT_CHANNEL || 'chrome', headless: true });
+  try {
+    const context = await browser.newContext({ viewport: { width: 1280, height: 900 }, reducedMotion: 'reduce' });
+    let failStats = true;
+    let failAbility = true;
+    await context.route('**/*', async route => {
+      const url = new URL(route.request().url());
+      if (url.origin === 'https://open.api.nexon.com'
+        && ['/maplestory/v1/id', '/maplestory/v1/character/stat', '/maplestory/v1/character/item-equipment',
+          '/maplestory/v1/character/ability'].includes(url.pathname)) {
+        assert.equal(route.request().headers()['x-nxopen-api-key'], 'test-key');
+        if (url.pathname.endsWith('/id')) return route.fulfill({ json: { ocid: 'test-ocid' } });
+        assert.equal(url.searchParams.get('ocid'), 'test-ocid');
+        if (url.pathname.endsWith('/item-equipment')) return route.fulfill({ json: equipment });
+        if (url.pathname.endsWith('/ability')) {
+          return failAbility ? route.fulfill({ status: 500, json: { error: {} } }) : route.fulfill({ json: abilities });
+        }
+        if (failStats) return route.fulfill({ status: 500, json: { error: {} } });
+        return route.fulfill({ json: { final_stat: [
+          { stat_name: '아이템 드롭률', stat_value: '67' }, { stat_name: '메소 획득량', stat_value: '100' }
+        ] } });
+      }
+      if (url.origin !== base) return route.abort();
+      const asset = path.resolve(root, '.' + decodeURIComponent(url.pathname));
+      assert.ok(asset.startsWith(root + path.sep));
+      try {
+        await fs.access(asset);
+      } catch {
+        return route.fulfill({ status: 404 });
+      }
+      return route.fulfill({ path: asset });
+    });
+    const page = await context.newPage();
+    page.setDefaultTimeout(7000);
+    const errors = [];
+    page.on('pageerror', error => errors.push(error.message));
+    await page.clock.setFixedTime(new Date(kstToday));
+    await page.goto(base + '/docs/prototypes/meso-goal.html');
+    await page.waitForURL(goalUrl);
+    await page.goto(base + '/index.html');
+    assert.match(await page.locator('.tool-card[href="meso_goal.html"] h2').textContent(), /^메소 목표 일지/);
+    const calculatorTab = page.getByRole('button', { name: '계산기', exact: true });
+    await calculatorTab.press('Enter');
+    await page.locator('.site-menu a[href="meso_goal.html"]').press('Enter');
+    await page.waitForURL(goalUrl);
+    assert.equal(await page.locator('.site-menu a[href="meso_goal.html"]').getAttribute('aria-current'), 'page');
+
+    const goal = suffix => page.locator('#goal-' + suffix);
+    const read = async (suffix, value) => assert.equal(await goal(suffix).textContent(), value);
+    assert.equal(await page.locator('h1').textContent(), '메소 목표 일지');
+    await read('arrival', '목표 금액을 입력하세요.');
+    await read('boss-income', '0 메소');
+    await read('weekly-hunt', '—');
+    await read('weekly-total', '—');
+    await goal('amount').fill('0.000000001');
+    assert.equal(await goal('amount').getAttribute('aria-invalid'), 'true');
+    await page.evaluate(() => {
+      localStorage.setItem('meso-goal.plan.v1', JSON.stringify({ amount: '100,000,001', balance: '1200' }));
+      localStorage.setItem('meso-goal.diary.v1.legacy', JSON.stringify({ at: Date.now() - 86_400_000, text: '기존 메모' }));
+    });
+    await page.reload();
+    assert.equal(await goal('amount').inputValue(), '1.00000001');
+    assert.equal(await goal('hunt-days').inputValue(), '7');
+    await read('amount-note', '1억 1 메소');
+    await read('current-balance', '1200 메소');
+    await goal('amount').fill('1');
+    await goal('balance').fill('0');
+    await goal('sessions').fill('0');
+    await read('arrival', '사냥 수입 또는 주간 보스 수익을 설정하세요.');
+    await read('weekly-total', '0 메소');
+
+    const source = await context.newPage();
+    await source.goto(base + '/boss_income_calc.html');
+    await source.evaluate(({ bossPlan, hunting }) => {
+      localStorage.setItem('boss_income_state', JSON.stringify(bossPlan));
+      localStorage.setItem('hunting.settings.v1', JSON.stringify(hunting));
+    }, { bossPlan, hunting });
+    await goal('boss-income').filter({ hasText: '8억 1750만 메소' }).waitFor();
+    await read('weekly-hunt', '0 메소');
+    await read('weekly-total', '8억 1750만 메소');
+    await read('days', '7');
+    await read('arrival', '2026년 12월 6일 달성 예상');
+    await source.reload();
+    assert.equal(await source.locator('#sumWeekly').textContent(), '8억 1,750만');
+
+    await goal('sessions').fill('1');
+    await goal('character').fill('테스터');
+    await goal('lookup').click();
+    assert.equal(await goal('key-link').isVisible(), true);
+    await goal('drop').fill('0');
+    await goal('meso').fill('0');
+    await read('effective-rates', '적용 아획 70%, 메소 배율 ×1.8');
+    const buffNames = ['wealthElixir', 'unionWealth', 'unionLuck'];
+    for (const name of buffNames) await goal(name).uncheck();
+    await read('session-income', '585만 메소');
+
+    await page.evaluate(() => localStorage.setItem('nxopen_api_key', 'test-key'));
+    await goal('lookup').click();
+    await page.getByText('조회 실패.', { exact: false }).waitFor();
+    await read('session-income', '585만 메소');
+    failStats = false;
+    await goal('lookup').click();
+    await page.getByText('일부 조회.', { exact: false }).waitFor();
+    await read('session-income', '2145만 메소');
+    failAbility = false;
+    await goal('lookup').click();
+    await page.getByText('기대 수익이 가장 높은 프리셋을 적용했습니다.').waitFor();
+    assert.match(await goal('rates-source').textContent(), /장비 2번, 어빌리티 2번/);
+    await read('session-income', '2340만 메소');
+    for (const name of buffNames) await goal(name).check();
+    await read('effective-rates', '적용 아획 157%, 메소 배율 ×3.48');
+    await read('session-income', '3393만 메소');
+    for (const name of buffNames) await goal(name).uncheck();
+
+    await source.evaluate(hunt => {
+      localStorage.setItem('hunting.settings.v1', JSON.stringify({ ...hunt, fragmentPrice: 6500000 }));
+    }, hunting);
+    await goal('rates-source').filter({ hasText: '장비 3번, 어빌리티 2번' }).waitFor();
+    assert.match(await goal('fragment-income').textContent(), /조각 판매 예상 .* 포함/);
+    await goal('sell-fragments').uncheck();
+    assert.match(await goal('rates-source').textContent(), /장비 2번, 어빌리티 2번/);
+    await read('fragment-income', '솔 에르다 조각 보관');
+    await source.close();
+
+    await goal('sessions').fill('1.5');
+    await read('daily-income', '3510만 메소');
+    await read('weekly-basis', '하루 1.5소재 × 주 7일');
+    await read('weekly-hunt', '2억 4570만 메소');
+    await read('weekly-total', '10억 6320만 메소');
+    assert.deepEqual(await page.locator('.goal-weekly-sign').allTextContents(), ['+', '=']);
+    await read('days', '3');
+    await goal('hunt-days').fill('8');
+    assert.equal(await goal('hunt-days').getAttribute('aria-invalid'), 'true');
+    await read('weekly-total', '—');
+    await read('days', '—');
+    await goal('hunt-days').fill('3');
+    await read('weekly-basis', '하루 1.5소재 × 주 3일');
+    await read('daily-income', '3510만 메소');
+    await read('weekly-hunt', '1억 530만 메소');
+    await read('weekly-total', '9억 2280만 메소');
+    await read('days', '5');
+    await read('arrival', '2026년 12월 4일 달성 예상');
+    await goal('amount').fill('10');
+    await read('days', '12');
+    await page.reload();
+    assert.equal(await goal('hunt-days').inputValue(), '3');
+    await read('days', '12');
+    await goal('hunt-days').fill('0');
+    await read('weekly-hunt', '0 메소');
+    await read('weekly-total', '8억 1750만 메소');
+    await read('days', '14');
+    await goal('hunt-days').fill('7');
+    await goal('amount').fill('10.63200001');
+    await read('days', '8');
+    await read('weeks', '1주 1일');
+    await goal('balance').fill('1063200001');
+    await read('days', '0');
+    await goal('balance').fill('0');
+
+    const memo = goal('diary-memo');
+    const save = page.getByRole('button', { name: '일지 남기기' });
+    await save.click();
+    await goal('diary-error').waitFor();
+    await goal('diary-income').fill('-1');
+    await save.click();
+    assert.equal(await goal('diary-income').getAttribute('aria-invalid'), 'true');
+    await goal('diary-income').fill('50,000,000');
+    await goal('diary-sessions').fill('1.5');
+    await memo.fill('오늘은 사냥 1.5소재\n주간 보스도 완료');
+    await page.evaluate(() => {
+      const write = Storage.prototype.setItem;
+      Storage.prototype.setItem = function () {
+        Storage.prototype.setItem = write;
+        throw new DOMException('Storage quota exceeded', 'QuotaExceededError');
+      };
+    });
+    await save.click();
+    await goal('diary-error').waitFor();
+    assert.match(await memo.inputValue(), /주간 보스도 완료/);
+    await read('current-balance', '0 메소');
+    await memo.focus();
+    await memo.press('Tab');
+    assert.equal(await save.evaluate(button => button === document.activeElement), true);
+    await save.press('Enter');
+    await read('current-balance', '5000만 메소');
+    await read('days', '7');
+    await read('weeks', '1주 0일');
+    await read('arrival', '2026년 12월 6일 달성 예상');
+    assert.equal(await goal('balance').inputValue(), '0');
+    await page.reload();
+    assert.equal(await memo.inputValue(), '');
+    const latest = goal('diary-list').locator('li').first();
+    assert.equal(await latest.locator('p').textContent(), '오늘은 사냥 1.5소재\n주간 보스도 완료');
+    assert.equal(await latest.locator('time').textContent(), '2026년 11월 29일');
+    assert.match(await latest.textContent(), /실제 수익 5000만 메소.*소재 1.5회/);
+    assert.equal(await goal('diary-list').getByText('기존 메모').count(), 1);
+    assert.equal(await goal('sell-fragments').isChecked(), false);
+    await read('current-balance', '5000만 메소');
+    await read('days', '7');
+
+    for (const width of [1280, 390, 320]) {
+      await page.setViewportSize({ width, height: 900 });
+      for (const fontSize of ['100%', '200%']) {
+        await page.locator('html').evaluate((html, size) => { html.style.fontSize = size; }, fontSize);
+        assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true,
+          '가로 넘침 없음 (' + width + 'px, ' + fontSize + ')');
+        if (width <= 960) {
+          await save.evaluate(button => button.scrollIntoView({ block: 'end' }));
+          const [buttonBottom, dockTop] = await save.evaluate(button => [button.getBoundingClientRect().bottom,
+            document.querySelector('.ux-result-dock').getBoundingClientRect().top]);
+          assert.ok(buttonBottom <= dockTop,
+            '일지 버튼이 결과 이동 버튼에 가려지지 않음 (' + width + 'px, ' + fontSize + ', ' + buttonBottom + ' / ' + dockTop + ')');
+        }
+      }
+      await page.locator('html').evaluate(html => { html.style.fontSize = ''; });
+      if (width <= 960) {
+        await page.getByRole('button', { name: /결과 보기/ }).press('Enter');
+        assert.equal(await goal('result').evaluate(card => card === document.activeElement), true);
+      }
+    }
+    const help = page.getByRole('button', { name: /도움말/ });
+    await help.press('Enter');
+    assert.equal(await page.locator('#uxHelp').evaluate(dialog => dialog.open), true);
+    assert.equal(await page.locator('#uxHelp .ux-guide-step').count(), 4);
+    await page.keyboard.press('Escape');
+    assert.equal(await help.evaluate(button => button === document.activeElement), true);
+    assert.deepEqual(errors, []);
+    console.log('메소 목표 일지: 메뉴 진입, 주간 사냥 일정, 예상 달성일, 저장 후 복원 및 모바일 확인');
+  } finally {
+    await browser.close();
+  }
+}
+
+main().catch(error => { console.error(error); process.exitCode = 1; });

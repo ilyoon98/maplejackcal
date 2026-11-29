@@ -15,5 +15,5 @@ test('보스 버프 동선 계산기는 어센틱 계산기 크기의 캐릭터 
 test('캐릭터 외형은 신뢰한 넥슨 정적 이미지 주소만 저장하고 프로필 전환에 따라 바뀐다', () => {
   assert.match(js, /open\\\.api\\\.nexon\\\.com\\\/static\\\/maplestory\\\/character\\\/look/);
   assert.match(js, /if \(characterProfile\) p\.character = normalizeCharacterProfile/);
-  assert.match(js, /renderCharacterProfile\(p\.character\)/);
+  assert.match(js, /renderCharacterProfile\(savedProfile && savedProfile\.character\)/);
 });

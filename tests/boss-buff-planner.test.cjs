@@ -80,6 +80,7 @@ function loadPlanner(options = {}) {
       clickProfile(name) { const i = profiles.findIndex(p => p.name === name); profileBar.children[i].children[0].handlers.click(); },
       setCharacterPicker(selectCharacter) { characterPicker = {selectCharacter}; },
       characterInput() { return charInput; },
+      setFetch(handler) { globalThis.fetch = handler; },
       setApiFetch(handler) { globalThis.fetch = handler; window.NexonKey = globalThis.NexonKey = {has:() => true, get:() => 'fake-key'}; },
       importCharacter,
       refreshScheduler() { return refreshSchedulerBtn.handlers.click(); },
@@ -470,7 +471,7 @@ test('저장 배지를 누르면 캐릭터 선택기에 같은 이름·서버를
 test('캐릭터를 바꾼 뒤 늦게 도착한 이전 조회 응답은 현재 선택과 보스 목록을 덮지 않는다', async () => {
   const engine = loadPlanner(), pending = new Map();
   engine.setApiFetch(url => {
-    const parsed = new URL(url);
+    const parsed = new URL(url, 'https://planner.test');
     if (parsed.pathname.endsWith('/scheduler/character-state')) {
       return new Promise(resolve => { pending.set(parsed.searchParams.get('ocid'), body => resolve({ok:true, json:() => Promise.resolve(body)})); });
     }
@@ -538,6 +539,58 @@ test('목록에서 현재 캐릭터의 스케줄러를 새로고침하고 실패
   assert.equal(boss('듄켈').on, false);
   assert.match(engine.schedulerStatus(), /갱신 완료.*3마리 중 1마리 완료.*노멀 루시드/);
   assert.deepEqual(requests, Array.from({length:3}, () => ['current', 'no-store']));
+});
+
+test('키 없이도 닉네임으로 공용 배율을 채우고, 다른 닉네임의 직접 완료 체크와 구분한다', async () => {
+  const engine = loadPlanner({window:{MapleBossDB:require('../boss_db.json')}});
+  const requests = [];
+  engine.setFetch(async url => {
+    requests.push(url);
+    return {ok:true, json:async () => url === '/api/boss-rates' ? {
+      schemaVersion:1,
+      snapshots:[{characterName:'친구', preset:'00000', rates:[{bossId:'Will|Hard', percent:250}]}]
+    } : {parties:[]}};
+  });
+  engine.characterInput().value = '친구';
+  await engine.importCharacter();
+  assert.equal(engine.activeItems().find(b => b.name === '윌').mult, 250);
+  assert.match(engine.schedulerStatus(), /직접 체크/);
+  engine.clickBoss('윌', 'complete');
+  engine.toggleExclude();
+  assert.equal(engine.activeItems().some(b => b.name === '윌'), false);
+
+  engine.characterInput().value = '미등록';
+  await engine.importCharacter();
+  assert.equal(engine.activeItems().find(b => b.name === '윌').mult, 100);
+  assert.match(engine.sharedCta().text, /등록된 공용 배율이 없습니다/);
+  engine.clickProfile('친구');
+  assert.equal(engine.boss('윌').completed, true);
+  assert.equal(engine.activeItems().some(b => b.name === '윌'), false);
+  assert.ok(requests.includes('/api/boss-rates'));
+  assert.ok(requests.every(url => url.startsWith('/api/')));
+});
+
+test('스케줄러를 기다리거나 조회 권한이 없어도 공용 배율과 직접 완료 체크를 쓸 수 있다', async () => {
+  const engine = loadPlanner({window:{MapleBossDB:require('../boss_db.json')}});
+  let denyScheduler;
+  engine.setApiFetch(async url => {
+    if (url === '/api/boss-rates') return {ok:true, json:async () => ({schemaVersion:1, snapshots:[
+      {characterName:'친구', preset:'00000', rates:[{bossId:'Will|Hard', percent:250}]}
+    ]})};
+    if (url.includes('/scheduler/character-state')) return new Promise(resolve => {
+      denyScheduler = () => resolve({ok:false, json:async () => ({error:{name:'OPENAPI00002'}})});
+    });
+    return {ok:true, json:async () => ({ocid:'friend'})};
+  });
+  engine.characterInput().value = '친구';
+  const lookup = engine.importCharacter();
+  await new Promise(setImmediate);
+  assert.equal(engine.activeItems().find(b => b.name === '윌').mult, 250);
+  engine.clickBoss('윌', 'complete');
+  denyScheduler();
+  await lookup;
+  assert.equal(engine.boss('윌').completed, true);
+  assert.match(engine.schedulerStatus(), /직접 체크.*API 키를 발급한 계정/);
 });
 
 test('계정 선택은 바로 조회하고 직접 검색 모드에서만 검색 버튼을 보여 준다', async () => {
@@ -716,7 +769,7 @@ test('공용 환산 배율에 없는 캐릭터는 캡처 등록을 안내하고 
   engine.setSharedRates(require('../boss_db.json'), engine.collectSharedRates('나', {snapshots:[]}));
   engine.listRows();
   assert.equal(engine.activeItems()[0].mult, 80);
-  assert.equal(engine.sharedCta().text, '공용 환산 배율에 나 캐릭터를 캡처로 등록하면 그 배율을 이 동선과 파티에 기본값으로 씁니다.');
+  assert.match(engine.sharedCta().text, /나 닉네임에 등록된 공용 배율이 없습니다/);
   assert.equal(engine.sharedCta().link, '공용 환산 배율에 등록');
   // 스크린샷을 읽는 기능은 이 화면에서 뺐다.
   assert(!require('node:fs').readFileSync(require('node:path').join(__dirname, '../boss_buff_planner.html'), 'utf8').includes('boss_shot_reader.js'));

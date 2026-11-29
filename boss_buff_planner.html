@@ -253,11 +253,11 @@
           <h2>캐릭터 검색</h2>
           <div id="buffCharacterPicker"></div>
           <div class="nx-character-search-row">
-            <input type="text" id="charName" placeholder="다른 캐릭터 이름" maxlength="20" autocomplete="off" spellcheck="false" aria-label="캐릭터 이름" hidden>
+            <input type="text" id="charName" placeholder="캐릭터 닉네임" maxlength="20" autocomplete="off" spellcheck="false" aria-label="캐릭터 이름" hidden>
             <button type="button" class="fetch-btn" id="fetchBtn" hidden>캐릭터 검색</button>
           </div>
           <p class="note api-key-state" id="apiKeyState"></p>
-          <p class="note fetch-status" id="fetchStatus" aria-live="polite"></p>
+          <p class="note fetch-status" id="fetchStatus" role="status"></p>
         </div>
         <aside class="buff-character-showcase" id="buffCharacterShowcase" aria-label="불러온 캐릭터 외형" hidden>
           <img id="buffCharacterShowcaseImage" alt="">
@@ -285,7 +285,7 @@
           </details>
         </div>
         <p class="note fetch-status boss-scheduler-status" id="schedulerStatus" role="status" aria-live="polite"></p>
-        <p class="shared-rate-cta" id="sharedRateCta"><img class="site-title-icon" src="icons/home/메이프릴카메라.webp" alt=""><span id="sharedRateCtaText">배율 캡처 등록은 공용 환산 배율에서 합니다. 등록한 배율은 이 동선과 파티에 함께 쓰입니다.</span><a class="ux-button" id="sharedRateLink" href="shared_boss_rates.html">공용 환산 배율 등록</a></p>
+        <p class="shared-rate-cta" id="sharedRateCta"><img class="site-title-icon" src="icons/home/메이프릴카메라.webp" alt=""><span id="sharedRateCtaText" role="status">배율 캡처 등록은 공용 환산 배율에서 합니다. 등록한 배율은 이 동선과 파티에 함께 쓰입니다.</span><a class="ux-button" id="sharedRateLink" href="shared_boss_rates.html">공용 환산 배율 등록</a></p>
         <p class="ux-hint">배율은 풀도핑 기준으로, 시간은 선택한 도핑 기준으로 입력하세요. 여유 시간과 윌의 +4분은 별도로 더합니다.</p><div class="rate-badges" id="partyRateStatus" role="status" aria-label="배율 출처" hidden></div><div class="boss-head">
           <span>포함</span><span></span><span class="name-col">보스</span><span>파티</span><span>난이도</span><span>배율</span><span>소요</span><span>도핑</span><span>완료 상태</span>
         </div>

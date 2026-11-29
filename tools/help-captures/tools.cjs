@@ -12,6 +12,44 @@ async function fill(page, entries) {
   await page.locator('h1').click();
 }
 const recipes = {
+  'nickname_lookup.html': {
+    async prepare(page) {
+      await page.clock.setFixedTime(new Date('2026-11-29T03:00:00Z'));
+      await page.route('https://open.api.nexon.com/maplestory/v1/id?*', route => {
+        const name = new URL(route.request().url()).searchParams.get('character_name');
+        return name === '예시'
+          ? route.fulfill({ json: { ocid: 'illustrated-help-example' } })
+          : route.fulfill({ status: 400, json: { error: { name: 'OPENAPI00004' } } });
+      });
+    },
+    async capture(page, shot) {
+      await page.setViewportSize({ width: 472, height: 1000 });
+      await page.evaluate(() => NexonKey.set('illustrated-help-example-key'));
+      await page.locator('#nicknameNames').fill('예시, 가루');
+      await shot('direct', ['#nicknameNames'], { crop: ['label[for="nicknameNames"]'] });
+      await shot('direct-lookup', ['#nicknameSubmit'], { crop: ['.nickname-key'] });
+      await page.locator('#nicknameSubmit').click();
+      await page.waitForFunction(() => document.querySelector('#nicknameStatus').textContent.includes('조회 완료'));
+      await shot('direct-result', ['#nicknameRows li[data-state="found"]', '#nicknameRows li[data-state="missing"]']);
+      await page.getByRole('radio', { name: '조합 탐색' }).check();
+      await page.locator('#nicknameFirst').fill('가');
+      await shot('range', ['.nickname-filters'], { crop: ['#nicknameRangeHint'] });
+      await shot('range-lookup', ['#nicknamePagination', '#nicknameSubmit'], { crop: ['#nicknameRangeSummary'], order: true });
+      await page.locator('#nicknameLast').fill('루');
+      await page.locator('#nicknameSubmit').click();
+      await page.waitForFunction(() => document.querySelector('#nicknameStatus').textContent.includes('조회 완료'));
+      await shot('range-result', ['#nicknameRows li', '#nicknameCopy'], { crop: ['#nicknameResultScope'] });
+      await page.getByRole('radio', { name: '직접 입력' }).check();
+      let randomRequests = 0;
+      await page.route('https://open.api.nexon.com/maplestory/v1/id?*', route => ++randomRequests <= 8
+        ? route.fulfill({ json: { ocid: 'illustrated-help-example' } })
+        : route.fulfill({ status: 400, json: { error: { name: 'OPENAPI00004' } } }));
+      await shot('random-lookup', ['#nicknameRandom'], { crop: ['#nicknameSubmit', '.nickname-key'] });
+      await page.locator('#nicknameRandom').click();
+      await page.waitForFunction(() => document.querySelector('#nicknameStatus').textContent.includes('조회 완료'));
+      await shot('random-result', ['#nicknameRows', '#nicknameCopy'], { crop: ['#nicknameCounts'] });
+    }
+  },
   'boss_income_calc.html': {
     async prepare(page) {
       await seed(page, {boss_income_state:{characters:[
@@ -99,6 +137,23 @@ const recipes = {
       await shot('settings', ['.mm-field:has(#baseRate)', '.mm-field:has(#amount)']);
       await shot('sale', ['.mm-field:has(#sellRate)']);
       await shot('result', ['.mm-even', '#verdictBox .mm-verdict-head']);
+    }
+  },
+  'meso_goal.html': {
+    async prepare(page) {
+      await page.clock.setFixedTime(new Date('2026-11-29T03:00:00Z'));
+      await seed(page, { boss_income_state: { characters: [
+        { name: '예시용사', bosses: { '스우': { diffIdx: 0, party: 2 } } }
+      ] } });
+    },
+    async capture(page, shot) {
+      await fill(page, [['#goal-amount', '50'], ['#goal-balance', '400000000']]);
+      await shot('goal', ['.field:has(#goal-amount)'], { crop: ['.field:has(#goal-balance)'] });
+      await fill(page, [['#goal-sessions', '1.5'], ['#goal-hunt-days', '3'], ['#goal-drop', '200'], ['#goal-meso', '100']]);
+      await shot('schedule', ['.goal-schedule']);
+      await shot('result', ['.goal-arrival', '.goal-weekly-total'], { crop: ['#goal-result-title', '.goal-weekly'] });
+      await fill(page, [['#goal-diary-income', '95000000'], ['#goal-diary-sessions', '1.5']]);
+      await shot('diary', ['#goal-diary-form button'], { crop: ['#goal-diary-form .goal-fields'] });
     }
   },
   'hunting_calc.html': {

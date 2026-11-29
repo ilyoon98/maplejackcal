@@ -1,0 +1,55 @@
+const assert = require('node:assert/strict');
+const { test } = require('node:test');
+const core = require('../nickname_lookup_core.js');
+const NexonApi = require('../nexon_api.js');
+
+test('every Hangul pair is addressable by page in code point order', () => {
+  const range = core.combinations('', '', false);
+  assert.equal(range.total, 124813584);
+  assert.equal(range.pages, 1248136);
+  assert.equal(range.page(1)[0], '가가');
+  assert.deepEqual(range.page(112).slice(71, 73), ['가힣', '각가']);
+  assert.equal(range.page(range.pages).length, 84);
+  assert.equal(range.page(range.pages).at(-1), '힣힣');
+  assert.deepEqual(range.page(range.pages + 1), []);
+
+  const ending = core.combinations('', '달', false);
+  assert.equal(ending.total, 11172);
+  assert.deepEqual(ending.page(1).slice(0, 2), ['가달', '각달']);
+  assert.equal(core.combinations('', '', true).total, 159201);
+  assert.deepEqual(core.combinations('가', '', true).page(1).slice(0, 3), ['가가', '가개', '가갸']);
+  assert.equal(core.combinations('달', '', true).total, 0);
+});
+
+test('direct input accepts decomposed Hangul and deduplicates normalized names', () => {
+  assert.deepEqual(core.parseNames(`${'단풍'.normalize('NFD')}, 단풍，달빛\n여울`), {
+    names: ['단풍', '달빛', '여울'], invalid: undefined
+  });
+  assert.equal(core.parseNames('단풍, ㄱ나').invalid, 'ㄱ나');
+});
+
+test('random suggestions contain two Hangul syllables and do not repeat entered names', () => {
+  const first = core.randomNames(10);
+  const next = core.randomNames(10, first);
+  assert.equal(first.length, 10);
+  assert.equal(next.length, 10);
+  assert.equal(new Set([...first, ...next]).size, 20);
+  assert.ok([...first, ...next].every(name => core.nickname.test(name)));
+});
+
+test('only an OCID or the documented ambiguous code resolves a nickname', async () => {
+  const mock = (status, body) => new NexonApi(async (url, options) => {
+    assert.equal(new URL(url).pathname, '/maplestory/v1/id');
+    assert.equal(new URL(url).searchParams.get('character_name'), '달빛');
+    assert.equal(options.headers['x-nxopen-api-key'], 'test-key');
+    return new Response(JSON.stringify(body), { status });
+  }, () => 'test-key');
+  const lookup = api => core.lookup(api.get.bind(api), '달빛');
+  const error = name => ({ error: { name } });
+  assert.equal(await lookup(mock(200, { ocid: 'fixture' })), 'found');
+  assert.equal(await lookup(mock(400, error('OPENAPI00004'))), 'missing');
+  await assert.rejects(lookup(mock(400, error('OPENAPI00005'))), { code: 'OPENAPI00005' });
+  await assert.rejects(lookup(mock(429, error('OPENAPI00007'))), { rateLimited: true });
+  await assert.rejects(lookup(mock(500, error('OPENAPI00004'))), { status: 500 });
+  await assert.rejects(lookup(mock(200, { ocid: null })), /Unexpected character lookup response/);
+});

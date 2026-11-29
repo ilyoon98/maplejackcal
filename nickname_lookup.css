@@ -1,0 +1,71 @@
+.nickname-page .nickname-card { margin: 0 0 16px; }
+.nickname-page .nickname-card h2 { margin: 0 0 12px; }
+.nickname-page .nickname-card .ux-hint { margin: 4px 0 0; }
+.nickname-page .nickname-options { border: 0; padding: 0; margin: 0; min-inline-size: 0; }
+.nickname-page .nickname-options legend { padding: 0; margin-bottom: 6px; font-size: .875rem; font-weight: 650; }
+.nickname-page .nickname-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+.nickname-page .nickname-actions[hidden] { display: none; }
+.nickname-page .nickname-choice {
+  display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding-inline: 8px;
+  font-size: .875rem; font-weight: 650; cursor: pointer;
+}
+.nickname-page .nickname-choice input { margin: 0; }
+.nickname-page .nickname-field { display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; min-width: 0; margin: 0; }
+.nickname-page .nickname-field label { margin: 0; }
+.nickname-page .nickname-field[hidden], .nickname-page .nickname-counts[hidden] { display: none; }
+.nickname-page #nicknameManual, .nickname-page .nickname-range { margin-top: 12px; }
+.nickname-page .nickname-status:empty { display: none; }
+.nickname-page textarea {
+  box-sizing: border-box; min-height: 88px; width: 100%; max-width: 40rem; resize: vertical;
+  border: 1px solid var(--ux-control-line); border-radius: var(--ui-control-radius);
+  color: var(--ux-text); background: var(--bg); padding: 8px 12px; font: inherit;
+}
+.nickname-page textarea[aria-invalid="true"] { border-color: var(--ux-error); }
+.nickname-page textarea:focus-visible { outline: 3px solid var(--ux-focus); outline-offset: 3px; }
+.nickname-page .nickname-filters { display: flex; align-items: end; flex-wrap: wrap; gap: 12px; }
+.nickname-page .nickname-filters .nickname-field { width: 9rem; max-width: 100%; }
+.nickname-page .nickname-key { margin: 16px 0 8px; font-size: .8125rem; color: var(--ux-muted); }
+.nickname-page button.primary { width: auto; margin: 0; padding: 8px 16px; }
+.nickname-page .nickname-pagination, .nickname-page .nickname-result-actions { align-items: end; }
+.nickname-page #nicknamePageNumber { width: 9rem; }
+.nickname-page #nicknameRangeSummary { margin: 12px 0 8px; overflow-wrap: anywhere; }
+.nickname-page .nickname-error { color: var(--ux-error); margin: 4px 0 0; font-size: .8125rem; overflow-wrap: anywhere; }
+.nickname-page .nickname-status { margin: 12px 0 0; }
+.nickname-page .nickname-status[data-tone="error"] { color: var(--ux-error); }
+.nickname-page .nickname-status[data-tone="warning"] { color: var(--ux-warning); }
+.nickname-page .nickname-status[data-tone="success"] { color: var(--ux-success); }
+.nickname-page .nickname-results { border-color: var(--ux-accent); }
+.nickname-page .nickname-counts {
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 8rem), 1fr)); gap: 12px;
+  max-width: 40rem; margin: 16px 0 8px;
+}
+.nickname-page .nickname-counts dd { margin: 0; font-size: .875rem; }
+.nickname-page .nickname-counts strong { font-size: 1.375rem; font-weight: 750; margin-inline-end: 4px; font-variant-numeric: tabular-nums; }
+.nickname-page .is-random .nickname-count-detail { display: none; }
+.nickname-page #nicknameMissingCount { font-size: var(--ux-result-size); color: var(--ux-accent); }
+.nickname-page progress { width: min(100%, 40rem); margin: 8px 0 0; }
+.nickname-page .nickname-result-actions:has(> :not([hidden])) { margin: 12px 0 8px; }
+.nickname-page .nickname-list {
+  display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 4.5rem), 1fr));
+  gap: 8px; padding: 0; margin: 8px 0 0; list-style: none;
+}
+.nickname-page .nickname-result-list { grid-template-columns: repeat(auto-fill, minmax(min(100%, 10rem), 1fr)); margin-top: 12px; }
+.nickname-page .nickname-card #nicknameNotice { margin-top: 12px; }
+.nickname-page .nickname-list li {
+  display: grid; gap: 4px; justify-items: center; text-align: center; padding: 8px;
+  border: 1px solid var(--border); border-radius: 8px; background: var(--bg);
+}
+.nickname-page .nickname-list li[data-state="missing"] { background: #20344e; }
+.nickname-page .nickname-list li[data-state="found"] { background: #2d271b; }
+.nickname-page .nickname-state { color: var(--ux-muted); font-size: .9375rem; font-weight: 750; }
+.nickname-page [data-state="missing"] .nickname-state { color: #b9d4fd; }
+.nickname-page [data-state="found"] .nickname-state { color: var(--ux-warning); }
+.nickname-page .nickname-result.is-single:not([hidden]) { display: flex; flex-direction: column; align-items: start; }
+.nickname-page .is-single .nickname-result-list { order: -1; grid-template-columns: 1fr; width: min(100%, 16rem); margin: 0 0 8px; }
+.nickname-page .is-single .nickname-result-list li { padding: 12px; }
+.nickname-page .is-single .nickname-result-list strong { font-size: var(--ux-result-size); line-height: 1.35; }
+.nickname-page .is-single .nickname-state { font-size: 1.125rem; }
+@media (max-width: 600px) {
+  .nickname-page textarea { font-size: 1rem; }
+  .nickname-page #nicknameMissingCount { font-size: 1.625rem; }
+}
