@@ -6,6 +6,7 @@
   const totalNames = syllableCount ** 2;
   const syllable = /^[가-힣]$/u;
   const nickname = /^[가-힣]{2}$/u;
+  const initials = 'ㄱㄲㄴㄷㄸㄹㅁㅂㅃㅅㅆㅇㅈㅉㅊㅋㅌㅍㅎ';
   const pageSize = 100;
   const batchSize = 4;
   const intervalMs = 1100;
@@ -34,6 +35,20 @@
     const tokens = value.split(/[,，\r\n]+/u).map(normalize).filter(Boolean);
     const names = [...new Set(tokens)];
     return { names, invalid: names.find(name => !nickname.test(name)) };
+  }
+
+  function candidateMatcher(value) {
+    const query = [...normalize(value).replace(/[\u1100-\u1112]/gu, letter => initials[letter.charCodeAt(0) - 0x1100])];
+    if (!query.length || query.length > 2 || query.some(letter => !syllable.test(letter) && !initials.includes(letter))) return null;
+    function matchesAt(name, start) {
+      return query.every((letter, index) => {
+        const offset = name.charCodeAt(start + index) - firstCode;
+        if (!syllable.test(letter)) return letter === initials[Math.floor(offset / (21 * 28))];
+        const expected = letter.charCodeAt(0) - firstCode;
+        return expected % 28 ? offset === expected : Math.floor(offset / 28) === expected / 28;
+      });
+    }
+    return name => matchesAt(name, 0) || (query.length === 1 && matchesAt(name, 1));
   }
 
   function randomNames(count, existing = []) {
@@ -86,7 +101,7 @@
     }
   }
 
-  const core = { normalize, parseNames, randomNames, syllable, nickname, totalNames, nameIndex, nameAt, pageSize, batchSize, intervalMs, combinations, lookup };
+  const core = { normalize, parseNames, candidateMatcher, randomNames, syllable, nickname, totalNames, nameIndex, nameAt, pageSize, batchSize, intervalMs, combinations, lookup };
   if (typeof module === 'object' && module.exports) module.exports = core;
   else root.NicknameLookup = core;
 })(globalThis);

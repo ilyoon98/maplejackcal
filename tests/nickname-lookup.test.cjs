@@ -37,6 +37,17 @@ test('direct input accepts decomposed Hangul and deduplicates normalized names',
   assert.equal(core.parseNames('단풍 달빛').invalid, '단풍 달빛');
 });
 
+test('shared candidate search matches initials and syllables typed before their final consonant', () => {
+  for (const query of ['슬희', 'ㅅㅎ', 'ᄉᄒ', '스', '스ㅎ', '희', '슬']) {
+    assert.equal(core.candidateMatcher(query)('슬희'), true, query);
+  }
+  assert.equal(core.candidateMatcher('ㅅㅎ')('희슬'), false);
+  assert.equal(core.candidateMatcher('스')('서희'), false);
+  assert.equal(core.candidateMatcher('슴')('슬희'), false);
+  assert.equal(core.candidateMatcher('ㅎ')('희슬'), true);
+  for (const query of ['', 'ㅅ ㅎ', 'ㄳ', 'abc', '슬희야']) assert.equal(core.candidateMatcher(query), null);
+});
+
 test('random suggestions contain two Hangul syllables and do not repeat entered names', () => {
   const first = core.randomNames(core.pageSize);
   const next = core.randomNames(core.pageSize, first);

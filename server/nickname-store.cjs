@@ -10,19 +10,28 @@ const cacheTtl = { found: 86400, missing: 900 };
 
 // Reserve names and quota together so simultaneous requests reuse in-flight lookups.
 const RESERVE = `
-local count = (#KEYS - 5) / 2
+local count = (#KEYS - 6) / 3
 local cached, eligible, admitted = {}, {}, {}
 local waiting = 0
 local clock = redis.call('TIME')
 local now = tonumber(clock[1]) * 1000 + math.floor(tonumber(clock[2]) / 1000)
 for i = 1, count do
-  local value = redis.call('GET', KEYS[5+i])
+  local value = redis.call('GET', KEYS[6+i])
+  local name = ARGV[5+i]
+  local bitmapOffset = tonumber(ARGV[5+count+i])
+  if not value and bitmapOffset >= 0 and redis.call('GETBIT', KEYS[6+2*count+i], bitmapOffset) == 1 then
+    local checkedAt = tonumber(redis.call('ZSCORE', KEYS[6], name) or '0')
+    if checkedAt > now - tonumber(ARGV[5]) then
+      value = cjson.encode({state = 'missing', checkedAt = checkedAt})
+    else
+      value = '{"state":"recorded"}'
+    end
+  end
   cached[i] = value or ''
   if not value then
-    local name = ARGV[4+i]
     local expires = tonumber(redis.call('ZSCORE', KEYS[4], name) or '0')
     local reserved = expires > now and redis.call('HGET', KEYS[5], name) ~= ARGV[4]
-    if not reserved and redis.call('EXISTS', KEYS[5+count+i]) == 0 then
+    if not reserved and redis.call('EXISTS', KEYS[6+count+i]) == 0 then
       table.insert(eligible, i)
     else
       waiting = 500
@@ -43,7 +52,7 @@ local limit = math.min(remaining, #eligible, 4 - used)
 for n = 1, limit do
   local i = eligible[n]
   redis.call('ZADD', KEYS[2], now, ARGV[1] .. ':' .. i)
-  redis.call('SET', KEYS[5+count+i], ARGV[1], 'PX', 15000)
+  redis.call('SET', KEYS[6+count+i], ARGV[1], 'PX', 15000)
   table.insert(admitted, i)
 end
 redis.call('PEXPIRE', KEYS[2], 86400000)
@@ -138,9 +147,12 @@ function createNicknameStore(apiKey, env = process.env, command = redisCommand(e
 
   async function reserve(names, token = '') {
     const owner = randomUUID();
-    const keys = [quotaPrefix + ':gate', quotaPrefix, pauseKey, queued, owners, ...names.map(resultKey), ...names.map(lockKey)];
+    const positions = names.map(name => scope ? { key: archive.total, offset: -1 } : archive.position(name));
+    const keys = [quotaPrefix + ':gate', quotaPrefix, pauseKey, queued, owners, archive.candidates,
+      ...names.map(resultKey), ...names.map(lockKey), ...positions.map(bit => bit.key)];
     const [cached, admitted, waitMs, issue] = await command([
-      'EVAL', RESERVE, keys.length, ...keys, owner, dailyLimit, intervalMs, token, ...names
+      'EVAL', RESERVE, keys.length, ...keys, owner, dailyLimit, intervalMs, token, retentionMs,
+      ...names, ...positions.map(bit => bit.offset)
     ]);
     return {
       owner, waitMs, issue,
@@ -186,7 +198,7 @@ function createNicknameStore(apiKey, env = process.env, command = redisCommand(e
     return new Set(saved.map(index => results[index - 1].name));
   }
 
-  return { reserve, complete, randomBatch, overview: archive.overview };
+  return { reserve, complete, randomBatch, overview: archive.overview, searchCandidates: archive.searchCandidates };
 }
 
 module.exports = { createNicknameStore };

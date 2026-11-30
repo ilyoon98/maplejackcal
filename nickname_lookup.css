@@ -34,7 +34,6 @@
 .nickname-page .nickname-page-numbers [aria-current="page"],
 .nickname-page [data-mode][aria-pressed="true"] { background: var(--ux-selected); border-color: var(--ux-accent); }
 .nickname-page [data-mode][aria-pressed="false"] span { visibility: hidden; }
-.nickname-page #nicknameRangeSummary { margin: 12px 0 8px; overflow-wrap: anywhere; }
 .nickname-page .nickname-error { color: var(--ux-error); margin: 4px 0 0; font-size: .8125rem; overflow-wrap: anywhere; }
 .nickname-page .nickname-status { margin: 12px 0 0; }
 .nickname-page .nickname-status[data-tone="error"] { color: var(--ux-error); }
@@ -51,9 +50,21 @@
 .nickname-page progress { width: min(100%, 40rem); margin: 8px 0 0; }
 .nickname-page .nickname-archive-count { margin: 0; color: var(--ux-muted); overflow-wrap: anywhere; }
 .nickname-page .nickname-archive-count strong { color: var(--ux-accent); font-size: var(--ux-result-size); font-weight: 750; }
-.nickname-page .nickname-tabs { margin: 0 0 12px; }
-.nickname-page .nickname-tabs [aria-selected="true"] { background: var(--ux-selected); border-color: var(--ux-accent); }
-.nickname-page .nickname-archive-list li { min-height: 44px; align-content: center; }
+.nickname-page .nickname-archive-search { align-items: end; margin: 16px 0 8px; }
+.nickname-page .nickname-archive-search .nickname-field { flex: 1 1 11rem; max-width: 16rem; }
+.nickname-page #nicknameArchiveMore { margin-top: 12px; }
+.nickname-page .nickname-tabs {
+  display: flex; gap: 8px; margin: 0 0 12px; border-block-end: 1px solid var(--ux-line);
+}
+.nickname-page .nickname-tabs .site-tab {
+  flex: 0 1 auto; min-width: 0; width: auto; padding: 8px 16px; gap: 8px; margin-block-end: -1px;
+  border-radius: 0; border-block-end: 3px solid transparent; white-space: normal;
+  font-size: .875rem; word-break: keep-all; text-align: center;
+}
+body[data-ux-page] .nickname-page .nickname-tabs .site-tab[aria-selected="true"] {
+  background: transparent; border-block-end-color: var(--ux-accent); color: var(--ux-accent);
+  font-weight: 750; box-shadow: none;
+}
 .nickname-page .nickname-result-actions:has(> :not([hidden])) { margin: 12px 0 8px; }
 .nickname-page .nickname-list {
   display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 4.5rem), 1fr));
@@ -62,26 +73,29 @@
 .nickname-page .nickname-archive-list { grid-template-columns: repeat(10, minmax(0, 1fr)); }
 .nickname-page .nickname-result-list { grid-template-columns: repeat(10, minmax(0, 1fr)); grid-auto-rows: 1fr; margin-top: 12px; }
 .nickname-page .nickname-card #nicknameNotice { margin-top: 12px; }
-.nickname-page .nickname-list li {
-  display: grid; gap: 4px; justify-items: center; text-align: center; padding: 8px;
-  border: 1px solid var(--border); border-radius: 8px; background: var(--bg);
+.nickname-page .nickname-list li { min-width: 0; }
+.nickname-page .nickname-copy-card {
+  display: grid; gap: 4px; align-content: center; justify-items: center; text-align: center;
+  width: 100%; height: 100%; padding: 8px; border-color: var(--border); background: var(--bg);
+  overflow-wrap: anywhere;
 }
-.nickname-page .nickname-list li[data-state="missing"] { background: #20344e; }
-.nickname-page .nickname-list li[data-state="found"] { background: #2d271b; }
+.nickname-page [data-state="missing"] .nickname-copy-card { background: #20344e; }
+.nickname-page [data-state="found"] .nickname-copy-card { background: #2d271b; }
 .nickname-page .nickname-state { color: var(--ux-muted); font-size: .9375rem; font-weight: 750; }
-.nickname-page .nickname-result-list li { min-height: 62px; align-content: center; }
+.nickname-page .nickname-result-list .nickname-copy-card { min-height: 62px; }
 .nickname-page .nickname-result-list .nickname-state { font-size: .8125rem; overflow-wrap: anywhere; }
 .nickname-page [data-state="missing"] .nickname-state { color: #b9d4fd; }
 .nickname-page [data-state="found"] .nickname-state { color: var(--ux-warning); }
 .nickname-page .nickname-result.is-single:not([hidden]) { display: flex; flex-direction: column; align-items: start; }
 .nickname-page .is-single .nickname-result-list { order: -1; grid-template-columns: 1fr; width: min(100%, 16rem); margin: 0 0 8px; }
-.nickname-page .is-single .nickname-result-list li { padding: 12px; }
+.nickname-page .is-single .nickname-copy-card { padding: 12px; }
 .nickname-page .is-single .nickname-result-list strong { font-size: var(--ux-result-size); line-height: 1.35; }
 .nickname-page .is-single .nickname-result-list .nickname-state { font-size: 1.125rem; }
 @media (max-width: 1050px) {
   .nickname-page :is(.nickname-result-list, .nickname-archive-list) { grid-template-columns: repeat(5, minmax(0, 1fr)); }
 }
 @media (max-width: 600px) {
+  .nickname-page .nickname-tabs .site-tab { flex: 1 1 0; padding-inline: 8px; }
   .nickname-page textarea { font-size: 1rem; }
   .nickname-page #nicknameMissingCount { font-size: 1.625rem; }
   .nickname-page .nickname-result-list { grid-template-columns: repeat(4, minmax(0, 1fr)); }

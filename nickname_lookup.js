@@ -5,7 +5,8 @@
   const storageKey = 'maple-nickname-lookup-v1';
   const retentionMs = 30 * 86400000;
   const number = new Intl.NumberFormat('ko-KR');
-  const states = { found: '사용 중', missing: '닉네임 없음', pending: '미확인' };
+  const states = { found: '사용 중', missing: '닉네임 없음', recorded: '조회 기록 있음', pending: '미확인' };
+  const resolvedStates = ['found', 'missing', 'recorded'];
   const sharedMessages = {
     dailyLimit: '공용 조회의 24시간 한도에 도달했습니다.',
     rateLimited: '넥슨이 조회를 잠시 제한했습니다. 잠시 뒤 다시 시도하세요.',
@@ -16,11 +17,6 @@
   const get = id => document.getElementById('nickname' + id);
   const pause = ms => new Promise(resolve => setTimeout(resolve, ms));
   let searchMode = 'manual';
-  const rangeSettings = () => ({
-    first: core.normalize(get('First').value), last: core.normalize(get('Last').value),
-    noFinal: get('NoFinal').checked, page
-  });
-  let page = 1;
   let range;
   let controller;
   let checking = [];
@@ -33,13 +29,16 @@
   let saved = true;
   let archivePage = 1;
   let archiveRequest;
+  let archiveSearchRequest;
+  let archiveTerm = '';
+  let archiveCursor = '';
   let batch = JsonStorage.local.read(storageKey);
 
   if (!batch || !Number.isFinite(batch.startedAt) || Date.now() - batch.startedAt >= retentionMs ||
     !Array.isArray(batch.names) || !batch.names.length || batch.names.length > core.pageSize ||
     !batch.names.every(name => typeof name === 'string' && core.nickname.test(name)) ||
     !Array.isArray(batch.results) || batch.results.length !== batch.names.length ||
-    !batch.results.every(value => value === null || value === 'found' || value === 'missing')) {
+    !batch.results.every(value => value === null || resolvedStates.includes(value))) {
     batch = null;
     JsonStorage.local.remove(storageKey);
   }
@@ -51,7 +50,6 @@
       get('First').value = batch.range.first;
       get('Last').value = batch.range.last;
       get('NoFinal').checked = batch.range.noFinal;
-      page = batch.range.page;
     } else if (!batch.random) {
       get('Names').value = batch.names.join('\n');
     }
@@ -131,7 +129,9 @@
   }
 
   function renderRange() {
-    const { first, last, noFinal } = rangeSettings();
+    const first = core.normalize(get('First').value);
+    const last = core.normalize(get('Last').value);
+    const noFinal = get('NoFinal').checked;
     const invalidFirst = first && !core.syllable.test(first);
     const invalidLast = last && !core.syllable.test(last);
     clearError(get('First'), 'RangeError');
@@ -139,26 +139,28 @@
     if (invalidFirst) inputError(get('First'), 'RangeError', '첫 글자에 한글 음절 하나를 입력하세요.');
     if (invalidLast) inputError(get('Last'), 'RangeError', invalidFirst
       ? '첫 글자와 끝 글자에 한글 음절을 각각 하나씩 입력하세요.' : '끝 글자에 한글 음절 하나를 입력하세요.');
-    range = invalidFirst || invalidLast ? null : core.combinations(first, last, noFinal);
     get('NoFinalHint').hidden = !noFinal;
-    const canBrowse = Boolean(range?.pages);
-    if (!canBrowse) {
-      renderPagination(get('Pagination'), 0, 0);
-      get('RangeSummary').textContent = range ? '조건에 맞는 조합이 없습니다. 글자를 지우거나 받침 조건을 해제하세요.' : '';
-      return;
-    }
-    page = Math.min(range.pages, Math.max(1, page));
-    const names = range.page(page);
-    const nameRange = names.length === 1 ? names[0] : `${names[0]}~${names.at(-1)}`;
-    get('RangeSummary').textContent = `${nameRange} · ${names.length}개`;
-    renderPagination(get('Pagination'), page, range.pages);
+    range = (first || last) && !invalidFirst && !invalidLast
+      ? { settings: { first, last, noFinal }, ...core.combinations(first, last, noFinal) }
+      : null;
   }
 
-  function goToPage(next) {
-    if (!range?.pages || next < 1 || next > range.pages) return false;
-    page = next;
-    renderRange();
-    return true;
+  function matchesRange() {
+    return range && batch?.range &&
+      Object.entries(range.settings).every(([key, value]) => batch.range[key] === value);
+  }
+
+  function nextRangeAction() {
+    if (!matchesRange() || Date.now() - batch.startedAt >= retentionMs) {
+      return { page: 1, label: '조건으로 조회' };
+    }
+    const { page } = batch.range;
+    if (batch.results.includes(null)) return { page, label: '남은 후보 조회' };
+    if (page < range.pages) {
+      const count = Math.min(core.pageSize, range.total - page * core.pageSize);
+      return { page: page + 1, label: `다음 ${count}개 조회` };
+    }
+    return { page: 1, label: '다시 조회' };
   }
 
   function renderControls() {
@@ -171,8 +173,9 @@
     });
     get('Manual').hidden = !manual;
     get('Range').hidden = manual;
-    get('Submit').disabled = busy;
-    get('Submit').textContent = controller && !randomActive ? '조회 중…' : manual ? '입력한 닉네임 조회' : '이 후보 조회';
+    get('ResultCard').hidden = !manual && !matchesRange();
+    get('Submit').disabled = busy || (!manual && !range);
+    get('Submit').textContent = controller && !randomActive ? '조회 중…' : manual ? '입력한 닉네임 조회' : nextRangeAction().label;
     get('Submit').className = manual ? 'ux-button' : 'primary';
     get('Random').hidden = !manual;
     get('Random').disabled = busy;
@@ -188,16 +191,18 @@
     const single = names.length === 1;
     const missing = results.filter(value => value === 'missing').length;
     const found = results.filter(value => value === 'found').length;
-    const checked = missing + found;
+    const recorded = results.filter(value => value === 'recorded').length;
+    const checked = missing + found + recorded;
     get('Result').classList.toggle('is-single', single);
     get('Counts').hidden = single;
     get('FilterField').hidden = single;
     get('MissingCount').textContent = missing;
     get('FoundCount').textContent = found;
+    get('Recorded').hidden = recorded === 0;
+    get('RecordedCount').textContent = recorded;
     get('PendingCount').textContent = names.length - checked;
     get('ResultScope').hidden = single;
-    const rangePage = batch.range ? `${number.format(batch.range.page)}페이지 ` : '';
-    get('ResultScope').textContent = `${rangePage}${checked} / ${names.length}개 조회`;
+    get('ResultScope').textContent = `${checked} / ${names.length}개 조회`;
     const storage = batch.storage || [];
     const failed = storage.filter(value => value === 'failed').length;
     const summary = get('ServerSummary');
@@ -206,25 +211,17 @@
     get('Progress').max = names.length;
     get('Progress').value = checked;
     get('Progress').hidden = checked === names.length;
-    get('Copy').hidden = missing === 0;
     get('Notice').hidden = missing === 0;
 
     const filter = single ? 'all' : get('ResultFilter').value;
     const rows = names.slice(0, visibleCount).flatMap((name, index) => {
       const state = results[index] || 'pending';
       if (filter !== 'all' && state !== filter) return [];
-      const row = document.createElement('li');
-      row.dataset.state = state;
-      const label = document.createElement('strong');
-      label.textContent = name;
-      const badge = document.createElement('span');
-      badge.className = 'nickname-state';
-      badge.textContent = state === 'pending' && controller ? checking.includes(name) ? '조회 중' : '대기' : states[state];
-      row.append(label, badge);
-      return [row];
+      const label = state === 'pending' && controller ? checking.includes(name) ? '조회 중' : '대기' : states[state];
+      return [nicknameCard(name, state, label)];
     });
     if (!single && visibleCount >= names.length) rows.sort((left, right) => (left.dataset.state !== 'missing') - (right.dataset.state !== 'missing'));
-    get('Rows').replaceChildren(...rows);
+    replaceNicknameCards(get('Rows'), rows);
     get('RowsEmpty').hidden = rows.length > 0;
     get('RowsEmpty').textContent = visibleCount === 0 ? '닉네임을 펼치는 중…' : '해당하는 닉네임이 없습니다.';
   }
@@ -245,14 +242,11 @@
       return { names, range: null };
     }
     if (!range) {
-      document.querySelector('#nicknameRange [aria-invalid="true"]')?.focus();
+      (get('Range').querySelector('[aria-invalid="true"]') || get('First')).focus();
       return null;
     }
-    if (!range.pages) {
-      status('조건에 맞는 닉네임 조합이 없습니다.', 'warning');
-      return null;
-    }
-    return { names: range.page(page), range: rangeSettings() };
+    const { page } = nextRangeAction();
+    return { names: range.page(page), range: { ...range.settings, page } };
   }
 
   function saveBatch() {
@@ -308,13 +302,41 @@
     firstProgress = false;
   }
 
-  async function loadArchive(pageNumber = get('ArchivePanel').hidden ? 0 : archivePage) {
+  function nicknameCard(name, state, label) {
+    const item = document.createElement('li');
+    const button = document.createElement('button');
+    const title = document.createElement('strong');
+    button.type = 'button';
+    button.className = 'ux-button nickname-copy-card';
+    button.dataset.copyName = name;
+    button.title = name + ' 복사';
+    button.setAttribute('aria-label', label ? `${button.title}, ${label}` : button.title);
+    title.textContent = name;
+    button.append(title);
+    if (state) {
+      item.dataset.state = state;
+      const badge = document.createElement('span');
+      badge.className = 'nickname-state';
+      badge.textContent = label;
+      button.append(badge);
+    }
+    item.append(button);
+    return item;
+  }
+
+  function replaceNicknameCards(list, cards) {
+    const focused = list.contains(document.activeElement) ? document.activeElement.dataset.copyName : null;
+    list.replaceChildren(...cards);
+    if (focused) cards.find(card => card.firstElementChild.dataset.copyName === focused)?.firstElementChild.focus({ preventScroll: true });
+  }
+
+  async function loadArchive(pageNumber = get('ArchivePanel').hidden || archiveTerm ? 0 : archivePage) {
     archiveRequest?.abort();
     const request = new AbortController();
     archiveRequest = request;
     const status = get('ArchiveStatus');
     const listStatus = get('ArchiveListStatus');
-    if (pageNumber) listStatus.textContent = '공용 후보를 불러오는 중…';
+    if (pageNumber) listStatus.textContent = '빈 닉네임 목록을 불러오는 중…';
     try {
       const response = await fetch('/api/nickname-check' + (pageNumber ? '?page=' + pageNumber : ''), {
         signal: AbortSignal.any([request.signal, AbortSignal.timeout(15000)]), cache: 'no-store'
@@ -324,25 +346,73 @@
       request.signal.throwIfAborted();
       showArchiveProgress(result);
       status.textContent = result.importing ? '이전 조회 기록을 집계 중입니다.' : '';
-      if (!pageNumber) return;
+      if (!pageNumber || archiveTerm) return;
       archivePage = result.page;
-      const rows = result.names.map(entry => {
-        const item = document.createElement('li');
-        const name = document.createElement('strong');
-        name.textContent = entry.name;
-        item.append(name);
-        return item;
-      });
-      get('ArchiveNames').replaceChildren(...rows);
+      const rows = result.names.map(({ name }) => nicknameCard(name));
+      replaceNicknameCards(get('ArchiveNames'), rows);
       listStatus.textContent = rows.length
         ? `후보 ${number.format(result.missing)}개`
-        : '공용 목록에 아직 후보가 없습니다.';
+        : '아직 빈 닉네임 후보가 없습니다.';
       renderPagination(get('ArchivePages'), archivePage, rows.length ? result.pages : 0);
     } catch (error) {
       if (request.signal.aborted) return;
       status.textContent = '전체 진행도를 불러오지 못했습니다.';
-      if (pageNumber) listStatus.textContent = '공용 후보 조회에 실패했습니다.';
+      if (pageNumber && !archiveTerm) listStatus.textContent = '빈 닉네임 목록을 불러오지 못했습니다.';
     }
+  }
+
+  async function findArchive(term, cursor = '') {
+    archiveSearchRequest?.abort();
+    const request = new AbortController();
+    archiveSearchRequest = request;
+    archiveTerm = term;
+    const list = get('ArchiveNames');
+    const listStatus = get('ArchiveListStatus');
+    const more = get('ArchiveMore');
+    if (!cursor) {
+      archiveCursor = '';
+      list.replaceChildren();
+      get('ArchivePages').hidden = true;
+      more.hidden = true;
+    }
+    get('ArchiveClear').hidden = false;
+    listStatus.textContent = '빈 닉네임을 검색하는 중…';
+    more.disabled = true;
+    try {
+      const query = new URLSearchParams({ search: term });
+      if (cursor) query.set('after', cursor);
+      const response = await fetch('/api/nickname-check?' + query, {
+        signal: AbortSignal.any([request.signal, AbortSignal.timeout(15000)]), cache: 'no-store'
+      });
+      if (!response.ok) throw new Error('Nickname archive search unavailable');
+      const data = await response.json();
+      request.signal.throwIfAborted();
+      list.append(...data.names.map(({ name }) => nicknameCard(name)));
+      archiveCursor = data.cursor;
+      const count = list.childElementCount;
+      listStatus.textContent = count ? `검색 결과 ${number.format(count)}개`
+        : archiveCursor ? '아직 일치하는 후보가 없어요.' : '일치하는 후보가 없어요.';
+      if (!archiveCursor && document.activeElement === more) listStatus.focus({ preventScroll: true });
+      more.hidden = !archiveCursor;
+    } catch {
+      if (request.signal.aborted) return;
+      listStatus.textContent = '검색 결과를 불러오지 못했습니다. 다시 시도하세요.';
+    } finally {
+      if (!request.signal.aborted) more.disabled = false;
+    }
+  }
+
+  function clearArchiveSearch() {
+    archiveSearchRequest?.abort();
+    archiveTerm = '';
+    archiveCursor = '';
+    get('ArchiveTerm').value = '';
+    clearError(get('ArchiveTerm'), 'ArchiveError');
+    get('ArchiveTerm').focus();
+    get('ArchiveClear').hidden = true;
+    get('ArchiveMore').hidden = true;
+    get('ArchiveNames').replaceChildren();
+    void loadArchive(1);
   }
 
   function pendingRandom() {
@@ -398,8 +468,7 @@
       showChecking(candidates);
       const data = await postShared({ names: candidates, token }, AbortSignal.any([signal, AbortSignal.timeout(25000)]));
       if (Array.isArray(data.results)) {
-        const resolved = data.results.filter(entry => candidates.includes(entry.name) &&
-          (entry.state === 'found' || entry.state === 'missing'));
+        const resolved = data.results.filter(entry => candidates.includes(entry.name) && resolvedStates.includes(entry.state));
         if (resolved.length) {
           const completed = new Set(resolved.map(entry => entry.name));
           pending = pending.filter(name => !completed.has(name));
@@ -532,15 +601,16 @@
   get('Random').addEventListener('click', drawRandom);
   function updateRange(event) {
     if (event.isComposing) return;
-    page = 1;
+    status('');
+    get('KeyLink').hidden = true;
     renderRange();
+    renderControls();
   }
   for (const id of ['First', 'Last', 'NoFinal']) {
     get(id).addEventListener('input', updateRange);
   }
   get('First').addEventListener('compositionend', updateRange);
   get('Last').addEventListener('compositionend', updateRange);
-  pageNavigation(get('Pagination'), goToPage);
   get('ResultFilter').addEventListener('change', renderResults);
   const tabs = [get('SearchTab'), get('ArchiveTab')];
   function chooseTab(index) {
@@ -563,15 +633,42 @@
     });
   });
   pageNavigation(get('ArchivePages'), loadArchive);
-  get('Copy').addEventListener('click', async () => {
-    const names = batch.names.filter((_, index) => batch.results[index] === 'missing');
-    try {
-      await navigator.clipboard.writeText(names.join('\n'));
-      SiteUX.toast(get('Toast'), `API에서 못 찾은 이름 ${names.length}개를 복사했습니다.`);
-    } catch {
-      SiteUX.toast(get('Toast'), '브라우저의 클립보드 권한을 확인한 뒤 다시 복사하세요.', 'warning');
+  get('ArchiveSearch').addEventListener('submit', event => {
+    event.preventDefault();
+    const field = get('ArchiveTerm');
+    const term = core.normalize(field.value);
+    if (!term) {
+      if (archiveTerm) clearArchiveSearch();
+      return;
     }
+    if (!core.candidateMatcher(term)) {
+      inputError(field, 'ArchiveError', '한글이나 초성을 한두 글자 입력하세요.');
+      field.focus();
+      return;
+    }
+    void findArchive(term);
   });
+  get('ArchiveTerm').addEventListener('input', event => {
+    clearError(event.target, 'ArchiveError');
+    if (!event.isComposing && !event.target.value && archiveTerm) clearArchiveSearch();
+  });
+  get('ArchiveClear').addEventListener('click', clearArchiveSearch);
+  get('ArchiveMore').addEventListener('click', () => {
+    if (archiveCursor) void findArchive(archiveTerm, archiveCursor);
+  });
+  for (const list of [get('Rows'), get('ArchiveNames')]) {
+    list.addEventListener('click', async event => {
+      const button = event.target.closest('button[data-copy-name]');
+      if (!button) return;
+      const name = button.dataset.copyName;
+      try {
+        await navigator.clipboard.writeText(name);
+        SiteUX.toast(get('Toast'), `‘${name}’ 닉네임을 복사했습니다.`);
+      } catch {
+        SiteUX.toast(get('Toast'), '브라우저의 클립보드 권한을 확인한 뒤 다시 복사하세요.', 'warning');
+      }
+    });
+  }
   renderRange();
   renderControls();
   renderResults();

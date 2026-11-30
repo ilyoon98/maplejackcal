@@ -957,23 +957,31 @@ window.SiteHelpData = {
   "nickname_lookup.html": {
     "tabs": [
       {
-        "label": "공용 기록",
+        "label": "빈 닉네임",
         "steps": [
           {
             "title": "전체 조회 진행도 보기",
             "image": "capture-guide/nickname_lookup/archive-progress.png",
             "text": "공용 조회 건수를 보세요.",
             "alt": "전체 두 글자 조합 중 공용 서버에서 확인한 이름 수",
-            "width": 617,
+            "width": 642,
             "height": 317
           },
           {
-            "title": "공용 후보 보기",
+            "title": "빈 닉네임 보기",
             "image": "capture-guide/nickname_lookup/archive-list.png",
-            "text": "공용 후보 탭을 누르세요.",
-            "alt": "공용 후보의 페이지 번호와 예시 닉네임",
+            "text": "빈 닉네임 탭을 누르세요.",
+            "alt": "빈 닉네임 탭의 페이지 번호와 예시 닉네임",
+            "width": 642,
+            "height": 621
+          },
+          {
+            "title": "후보 검색하기",
+            "image": "capture-guide/nickname_lookup/archive-search.png",
+            "text": "이름이나 초성으로 검색하세요.",
+            "alt": "초성 ㅅㅎ을 검색해 슬희를 찾은 화면",
             "width": 617,
-            "height": 539
+            "height": 263
           }
         ]
       },
@@ -999,10 +1007,10 @@ window.SiteHelpData = {
           {
             "title": "닉네임 상태 확인하기",
             "image": "capture-guide/nickname_lookup/direct-result.png",
-            "text": "닉네임 아래의 상태를 확인하세요.",
+            "text": "카드를 눌러 이름을 복사하세요.",
             "alt": "사용 중과 닉네임 없음으로 표시된 예시 닉네임",
             "width": 468,
-            "height": 132
+            "height": 129
           }
         ]
       },
@@ -1020,10 +1028,10 @@ window.SiteHelpData = {
           {
             "title": "찾은 후보 확인하기",
             "image": "capture-guide/nickname_lookup/random-result.png",
-            "text": "후보를 복사해 게임에서 확인하세요.",
+            "text": "후보 카드를 눌러 복사하세요.",
             "alt": "닉네임 없음으로 표시된 랜덤 후보 두 개",
             "width": 617,
-            "height": 527
+            "height": 524
           }
         ]
       },
@@ -1039,20 +1047,20 @@ window.SiteHelpData = {
             "height": 300
           },
           {
-            "title": "후보 고르고 조회하기",
+            "title": "조건으로 조회하기",
             "image": "capture-guide/nickname_lookup/range-lookup.png",
-            "text": "후보를 고른 뒤 조회하세요.",
-            "alt": "현재 페이지와 페이지 번호, 이 후보 조회 버튼",
-            "width": 626,
-            "height": 300
+            "text": "조건으로 조회를 누르세요.",
+            "alt": "첫 글자를 입력한 상태의 조건으로 조회 버튼",
+            "width": 617,
+            "height": 192
           },
           {
             "title": "게임에서 후보 확인하기",
             "image": "capture-guide/nickname_lookup/range-result.png",
-            "text": "후보를 복사해 게임에서 확인하세요.",
+            "text": "후보 카드를 눌러 복사하세요.",
             "alt": "글자 조건으로 조회한 닉네임 결과",
             "width": 617,
-            "height": 330
+            "height": 234
           }
         ]
       }

@@ -619,7 +619,7 @@
     "highlights": [
       ".nickname-archive-count"
     ],
-    "width": 617,
+    "width": 642,
     "height": 317,
     "viewport": {
       "width": 472,
@@ -634,8 +634,23 @@
       "#nicknameArchiveTab",
       "#nicknameArchivePages"
     ],
+    "width": 642,
+    "height": 621,
+    "viewport": {
+      "width": 472,
+      "height": 1000
+    },
+    "example": true
+  },
+  {
+    "page": "nickname_lookup.html",
+    "image": "capture-guide/nickname_lookup/archive-search.png",
+    "highlights": [
+      "#nicknameArchiveSearch",
+      "#nicknameArchiveNames li"
+    ],
     "width": 617,
-    "height": 539,
+    "height": 263,
     "viewport": {
       "width": 472,
       "height": 1000
@@ -678,7 +693,7 @@
       "locator('#nicknameRows li[data-state=\"missing\"]').first()"
     ],
     "width": 468,
-    "height": 132,
+    "height": 129,
     "viewport": {
       "width": 472,
       "height": 1000
@@ -703,11 +718,10 @@
     "page": "nickname_lookup.html",
     "image": "capture-guide/nickname_lookup/range-lookup.png",
     "highlights": [
-      "#nicknamePagination",
       "#nicknameSubmit"
     ],
-    "width": 626,
-    "height": 300,
+    "width": 617,
+    "height": 192,
     "viewport": {
       "width": 472,
       "height": 1000
@@ -718,11 +732,10 @@
     "page": "nickname_lookup.html",
     "image": "capture-guide/nickname_lookup/range-result.png",
     "highlights": [
-      "#nicknameRows li",
-      "#nicknameCopy"
+      "#nicknameRows li"
     ],
     "width": 617,
-    "height": 330,
+    "height": 234,
     "viewport": {
       "width": 472,
       "height": 1000
@@ -747,11 +760,10 @@
     "page": "nickname_lookup.html",
     "image": "capture-guide/nickname_lookup/random-result.png",
     "highlights": [
-      "#nicknameRows",
-      "#nicknameCopy"
+      "#nicknameRows"
     ],
     "width": 617,
-    "height": 527,
+    "height": 524,
     "viewport": {
       "width": 472,
       "height": 1000

@@ -1,7 +1,7 @@
 'use strict';
 
 const NexonApi = require('../nexon_api.js');
-const { batchSize, nickname, lookup, totalNames, pageSize } = require('../nickname_lookup_core.js');
+const { batchSize, candidateMatcher, nickname, lookup, totalNames, pageSize } = require('../nickname_lookup_core.js');
 const { createNicknameStore } = require('../server/nickname-store.cjs');
 const { candidatePageSize } = require('../server/nickname-archive.cjs');
 
@@ -50,14 +50,29 @@ function createHandler(env = process.env, fetchImpl = fetch, makeStore = createN
     }
     if (req.method === 'GET') {
       const query = new URL(req.url, 'http://localhost').searchParams;
-      const page = query.size ? Number(query.get('page')) : 0;
-      if (query.size > 1 || (query.size && (!Number.isSafeInteger(page) || page < 1 || page > Math.ceil(totalNames / candidatePageSize)))) {
-        return reply(400, { issue: 'invalid' });
+      const isSearch = query.has('search');
+      let page = 0;
+      let match, after;
+      if (isSearch) {
+        match = candidateMatcher(query.get('search'));
+        const cursor = query.get('after');
+        if (!match || query.size !== (cursor === null ? 1 : 2)) return reply(400, { issue: 'invalid' });
+        if (cursor !== null) {
+          const pieces = /^([가-힣]{2})\.([1-9]\d{0,15})$/u.exec(cursor);
+          if (!pieces || !Number.isSafeInteger(Number(pieces[2]))) return reply(400, { issue: 'invalid' });
+          after = { name: pieces[1], checkedAt: Number(pieces[2]) };
+        }
+      } else if (query.size) {
+        page = Number(query.get('page'));
+        if (query.size !== 1 || !Number.isSafeInteger(page) || page < 1 || page > Math.ceil(totalNames / candidatePageSize)) {
+          return reply(400, { issue: 'invalid' });
+        }
       }
       try {
         const key = env.NICKNAME_NEXON_API_KEY?.trim();
         const store = key && makeStore(key, env);
-        return store ? reply(200, await store.overview(page)) : reply(503, { issue: 'sharedUnavailable' });
+        if (!store) return reply(503, { issue: 'sharedUnavailable' });
+        return reply(200, isSearch ? await store.searchCandidates(match, after) : await store.overview(page));
       } catch {
         return reply(503, { issue: 'sharedUnavailable' });
       }

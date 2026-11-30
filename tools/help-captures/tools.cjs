@@ -17,7 +17,9 @@ const recipes = {
     async prepare(page) {
       await page.clock.setFixedTime(new Date('2026-11-29T03:00:00Z'));
       await page.route('**/api/nickname-check?*', route => {
-        const page = Number(new URL(route.request().url()).searchParams.get('page')) || 1;
+        const query = new URL(route.request().url()).searchParams;
+        if (query.has('search')) return route.fulfill({ json: { names: [{ name: '슬희' }], cursor: '' } });
+        const page = Number(query.get('page')) || 1;
         const names = Array.from({ length: page === 1 ? 50 : 3 }, (_, i) => ({
           name: nickname.nameAt(10000 + (page - 1) * 50 + i),
           checkedAt: Date.parse('2026-11-29T02:30:00Z')
@@ -39,6 +41,10 @@ const recipes = {
       await shot('archive-list', ['#nicknameArchiveTab', '#nicknameArchivePages'], {
         crop: ['#nicknameArchiveListStatus', page.locator('#nicknameArchiveNames li').nth(9)]
       });
+      await page.locator('#nicknameArchiveTerm').fill('ㅅㅎ');
+      await page.getByRole('button', { name: '검색', exact: true }).click();
+      await page.getByText('슬희', { exact: true }).waitFor();
+      await shot('archive-search', ['#nicknameArchiveSearch', '#nicknameArchiveNames li']);
       await page.locator('#nicknameSearchTab').click();
       await page.locator('#nicknameNames').fill('예시, 가루\n온솔');
       await shot('direct', ['#nicknameNames'], { crop: ['label[for="nicknameNames"]'] });
@@ -50,11 +56,11 @@ const recipes = {
       await page.locator('#nicknameFirst').fill('달');
       await page.locator('#nicknameNoFinal').check();
       await shot('range', ['.nickname-filters'], { crop: ['#nicknameNoFinalHint'] });
-      await shot('range-lookup', ['#nicknamePagination', '#nicknameSubmit'], { crop: ['#nicknameRangeSummary'], order: true });
+      await shot('range-lookup', ['#nicknameSubmit'], { crop: ['#nicknameRangeHint'] });
       await page.locator('#nicknameLast').fill('루');
       await page.locator('#nicknameSubmit').click();
       await page.waitForFunction(() => document.querySelector('#nicknameStatus').textContent.includes('조회 완료'));
-      await shot('range-result', ['#nicknameRows li', '#nicknameCopy'], { crop: ['#nicknameResultTitle'] });
+      await shot('range-result', ['#nicknameRows li'], { crop: ['#nicknameResultTitle'] });
       await page.getByRole('button', { name: '직접 입력' }).click();
       let randomRequests = 0;
       await page.route('**/api/nickname-check', route => {
@@ -72,7 +78,7 @@ const recipes = {
       await page.locator('#nicknameRandom').click();
       await page.waitForFunction(() => document.querySelector('#nicknameStatus').textContent.includes('조회 완료'));
       await page.locator('#nicknameResultFilter').selectOption('missing');
-      await shot('random-result', ['#nicknameRows', '#nicknameCopy'], { crop: ['#nicknameCounts'] });
+      await shot('random-result', ['#nicknameRows'], { crop: ['#nicknameCounts'] });
     }
   },
   'boss_income_calc.html': {

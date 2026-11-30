@@ -3,6 +3,7 @@
 const { nickname, nameIndex, totalNames } = require('../nickname_lookup_core.js');
 
 const pageSize = 50;
+const searchScanSize = 500;
 const shardSize = 65536;
 const retentionMs = 30 * 86400000;
 
@@ -52,6 +53,20 @@ end
 return {checked, count, page, pages, entries}
 `;
 
+const READ_CANDIDATES = `
+redis.call('ZREMRANGEBYSCORE', KEYS[1], '-inf', ARGV[1])
+local start = 0
+if ARGV[2] ~= '' then
+  local score = redis.call('ZSCORE', KEYS[1], ARGV[2])
+  if score and tonumber(score) == tonumber(ARGV[3]) then
+    start = redis.call('ZREVRANK', KEYS[1], ARGV[2]) + 1
+  else
+    start = redis.call('ZCOUNT', KEYS[1], '(' .. ARGV[3], '+inf')
+  end
+end
+return redis.call('ZREVRANGE', KEYS[1], start, start + tonumber(ARGV[4]), 'WITHSCORES')
+`;
+
 function createNicknameArchive(command, prefix) {
   const total = prefix + ':checked:total';
   const candidates = prefix + ':missing:recent';
@@ -97,7 +112,25 @@ function createNicknameArchive(command, prefix) {
     return { checked, total: totalNames, missing, page: current, pages, names, importing };
   }
 
-  return { total, candidates, position, overview };
+  async function searchCandidates(match, after) {
+    const entries = await command([
+      'EVAL', READ_CANDIDATES, 1, candidates, Date.now() - retentionMs,
+      after?.name ?? '', after?.checkedAt ?? 0, searchScanSize
+    ]);
+    const names = [];
+    let cursor = '';
+    for (let i = 0; i < entries.length; i += 2) {
+      const name = entries[i];
+      const checkedAt = Number(entries[i + 1]);
+      if (i === 2 * searchScanSize || names.length === pageSize) break;
+      cursor = i + 2 < entries.length ? `${name}.${checkedAt}` : '';
+      if (after && checkedAt === after.checkedAt && name >= after.name) continue;
+      if (match(name)) names.push({ name });
+    }
+    return { names, cursor };
+  }
+
+  return { total, candidates, position, overview, searchCandidates };
 }
 
 module.exports = { createNicknameArchive, RECORD, retentionMs, candidatePageSize: pageSize };

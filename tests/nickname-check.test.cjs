@@ -3,6 +3,9 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { createHandler } = require('../api/nickname-check.js');
+const { nameAt } = require('../nickname_lookup_core.js');
+const { createNicknameArchive } = require('../server/nickname-archive.cjs');
+const { createNicknameStore } = require('../server/nickname-store.cjs');
 
 function request(handler, names, url, body = { names }) {
   return new Promise((resolve, reject) => {
@@ -90,6 +93,60 @@ test('전체 진행도와 후보 페이지는 공용 저장소를 읽으며 넥�
   assert.equal((await request(handler, null, '/api/nickname-check?page=0')).status, 400);
   assert.equal((await request(handler, null, '/api/nickname-check?page=2&page=3')).status, 400);
   assert.deepEqual(seen, [0, 2]);
+});
+
+test('후보 검색은 읽은 구간을 이어 가며 초성과 받침 없는 입력을 처리한다', async () => {
+  const now = Date.now();
+  const names = [...Array.from({ length: 500 }, (_, index) => nameAt(index)), '슬희', '서희'];
+  const archive = createNicknameArchive(async ([command, , keyCount, , cutoff, after, , count]) => {
+    assert.equal(command, 'EVAL');
+    assert.equal(keyCount, 1);
+    assert.ok(cutoff < now);
+    const start = after ? names.indexOf(after) + 1 : 0;
+    return names.slice(start, start + count + 1).flatMap((name, index) => [name, String(now - start - index)]);
+  }, 'test');
+  const handler = createHandler({ NICKNAME_NEXON_API_KEY: 'test-key' },
+    async () => { throw new Error('Unexpected Nexon lookup'); }, () => archive);
+  for (const term of ['ㅅㅎ', '스']) {
+    const url = '/api/nickname-check?search=' + encodeURIComponent(term);
+    const first = await request(handler, null, url);
+    assert.equal(first.status, 200);
+    assert.deepEqual(first.body.names, []);
+    assert.ok(first.body.cursor);
+    const next = await request(handler, null, url + '&after=' + encodeURIComponent(first.body.cursor));
+    assert.deepEqual(next.body, {
+      names: term === 'ㅅㅎ' ? [{ name: '슬희' }, { name: '서희' }] : [{ name: '슬희' }],
+      cursor: ''
+    });
+  }
+  assert.equal((await request(handler, null, '/api/nickname-check?search=abc')).status, 400);
+  assert.equal((await request(handler, null, '/api/nickname-check?search=abc&search=abc')).status, 400);
+  assert.equal((await request(handler, null, '/api/nickname-check?search=스&after=invalid')).status, 400);
+});
+
+test('만료된 캐시의 조회 이력과 후보 기록을 받아 새 넥슨 요청 없이 응답한다', async () => {
+  const env = { NICKNAME_NEXON_API_KEY: 'test-key' };
+  const checkedAt = Date.now() - 3600000;
+  const store = createNicknameStore('test-key', env, async args => {
+    const keyCount = args[2];
+    const keys = args.slice(3, 3 + keyCount);
+    const params = args.slice(3 + keyCount);
+    assert.equal(keyCount, 12);
+    assert.match(keys[5], /:missing:recent$/);
+    assert.deepEqual(keys.slice(6, 10).map(key => key.split(':').slice(-2).join(':')),
+      ['result:가나', 'result:다라', 'lock:가나', 'lock:다라']);
+    const archive = createNicknameArchive(null, keys[5].split(':missing:recent')[0]);
+    const first = archive.position('가나');
+    const second = archive.position('다라');
+    assert.deepEqual(keys.slice(10), [first.key, second.key]);
+    assert.deepEqual(params.slice(5), ['가나', '다라', first.offset, second.offset]);
+    return [[JSON.stringify({ state: 'missing', checkedAt }), '{"state":"recorded"}'], [], 0, ''];
+  });
+  const handler = createHandler(env, async () => { throw new Error('Unexpected Nexon lookup'); }, () => store);
+  assert.deepEqual((await request(handler, ['가나', '다라'])).body.results, [
+    { name: '가나', state: 'missing', checkedAt, cached: true },
+    { name: '다라', state: 'recorded', cached: true }
+  ]);
 });
 
 test('한도에 걸린 후보는 미조회로 처리하지 않고 넥슨 재시도 대기시간을 전달한다', async () => {
