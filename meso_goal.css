@@ -67,7 +67,10 @@
 .meso-goal .goal-method h3 { margin-top: 12px; color: var(--ux-text); font-size: 1rem; }
 .meso-goal .goal-method ul { margin: 0; padding-inline-start: 20px; color: var(--ux-muted); font-size: .8125rem; }
 .meso-goal .goal-method li + li { margin-top: 8px; }
-.meso-goal .goal-diary-note { margin-bottom: 12px; }
+.meso-goal .goal-opening { padding-top: 0; overflow-wrap: anywhere; }
+.meso-goal .goal-opening summary strong { margin-inline-start: 8px; }
+.meso-goal .goal-opening .field { max-width: 320px; }
+.meso-goal #goal-balance-storage-error, .meso-goal #goal-diary-mode { margin-block: 8px; }
 .meso-goal .goal-diary form > .goal-fields { margin-bottom: 12px; }
 .meso-goal .goal-diary textarea {
   width: 100%;
@@ -82,10 +85,22 @@
 }
 .meso-goal .goal-diary textarea[aria-invalid="true"] { border-color: var(--ux-error); }
 .meso-goal .goal-diary textarea:focus-visible { outline: 3px solid var(--ux-focus); outline-offset: 3px; }
-.meso-goal .goal-diary button { width: auto; margin-top: 8px; }
+.meso-goal .goal-diary-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+.meso-goal .goal-diary-actions .primary { width: auto; }
 .meso-goal .goal-diary #goal-diary-empty { margin-top: 16px; }
 .meso-goal .goal-diary-list { margin: 16px 0 0; padding: 0; list-style: none; }
-.meso-goal .goal-diary-list li { padding: 12px 0; border-top: 1px solid var(--border); }
+.meso-goal .goal-diary-list li {
+  display: flex;
+  justify-content: space-between;
+  align-items: start;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  padding: 12px 0;
+  border-top: 1px solid var(--border);
+}
+.meso-goal .goal-diary-entry { flex: 1 1 240px; min-width: 0; }
+.meso-goal .goal-diary-entry-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.meso-goal .goal-diary-entry-actions button { min-width: var(--ui-control-height); }
 .meso-goal .goal-diary-list time { color: var(--ux-muted); font-size: .8125rem; }
 .meso-goal .goal-diary-list .goal-diary-values { display: flex; flex-wrap: wrap; gap: 4px 16px; margin-top: 4px; font-weight: 650; }
 .meso-goal .goal-diary-list p { margin: 4px 0 0; white-space: pre-wrap; overflow-wrap: anywhere; }

@@ -178,18 +178,26 @@ const recipes = {
   'meso_goal.html': {
     async prepare(page) {
       await page.clock.setFixedTime(new Date('2026-11-29T03:00:00Z'));
-      await seed(page, { boss_income_state: { characters: [
-        { name: '예시용사', bosses: { '스우': { diffIdx: 0, party: 2 } } }
-      ] } });
+      await seed(page, {
+        'meso-goal.plan.v1': { amountUnit: 'eok', balanceUnit: 'eok', balance: '4' },
+        boss_income_state: { characters: [
+          { name: '예시용사', bosses: { '스우': { diffIdx: 0, party: 2 } } }
+        ] }
+      });
     },
     async capture(page, shot) {
-      await fill(page, [['#goal-amount', '50'], ['#goal-balance', '4']]);
-      await shot('goal', ['.field:has(#goal-amount)', '.field:has(#goal-balance)']);
+      await fill(page, [['#goal-amount', '50']]);
+      await shot('goal', ['.field:has(#goal-amount)']);
       await fill(page, [['#goal-sessions', '1.5'], ['#goal-hunt-days', '3'], ['#goal-drop', '200'], ['#goal-meso', '100']]);
       await shot('schedule', ['.goal-schedule']);
       await shot('result', ['.goal-arrival', '.goal-summary'], { crop: ['#goal-result-title', '.goal-method summary'] });
+      await page.locator('#goal-opening summary').click();
+      await shot('opening', ['#goal-opening summary', '.field:has(#goal-balance)']);
+      await page.locator('#goal-opening summary').click();
       await fill(page, [['#goal-diary-income', '95000000'], ['#goal-diary-sessions', '1.5']]);
-      await shot('diary', ['#goal-diary-form button'], { crop: ['#goal-diary-form .goal-fields'] });
+      await page.locator('#goal-diary-save').click();
+      await page.getByRole('button', { name: '알림 닫기' }).click();
+      await shot('diary', ['#goal-diary-save', '.goal-diary-entry-actions'], { crop: ['#goal-diary-list li'] });
     }
   },
   'hunting_calc.html': {

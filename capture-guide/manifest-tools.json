@@ -560,11 +560,10 @@
     "page": "meso_goal.html",
     "image": "capture-guide/meso_goal/goal.png",
     "highlights": [
-      ".field:has(#goal-amount)",
-      ".field:has(#goal-balance)"
+      ".field:has(#goal-amount)"
     ],
     "width": 659,
-    "height": 348,
+    "height": 182,
     "viewport": {
       "width": 500,
       "height": 900
@@ -593,7 +592,22 @@
       ".goal-summary"
     ],
     "width": 659,
-    "height": 555,
+    "height": 617,
+    "viewport": {
+      "width": 500,
+      "height": 900
+    },
+    "example": true
+  },
+  {
+    "page": "meso_goal.html",
+    "image": "capture-guide/meso_goal/opening.png",
+    "highlights": [
+      "#goal-opening summary",
+      ".field:has(#goal-balance)"
+    ],
+    "width": 659,
+    "height": 266,
     "viewport": {
       "width": 500,
       "height": 900
@@ -604,10 +618,11 @@
     "page": "meso_goal.html",
     "image": "capture-guide/meso_goal/diary.png",
     "highlights": [
-      "#goal-diary-form button"
+      "#goal-diary-save",
+      ".goal-diary-entry-actions"
     ],
     "width": 659,
-    "height": 551,
+    "height": 237,
     "viewport": {
       "width": 500,
       "height": 900

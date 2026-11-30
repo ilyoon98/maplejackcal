@@ -79,6 +79,10 @@ async function main() {
 
     const goal = suffix => page.locator('#goal-' + suffix);
     const read = async (suffix, value) => assert.equal(await goal(suffix).textContent(), value);
+    const setOpening = async value => {
+      if (!(await goal('balance').isVisible())) await goal('opening').locator('summary').press('Enter');
+      await goal('balance').fill(value);
+    };
     assert.equal(await page.locator('h1').textContent(), '메소 목표 일지');
     const buffIcons = page.locator('.goal-options img');
     assert.equal(await buffIcons.count(), 3);
@@ -91,6 +95,8 @@ async function main() {
     assert.equal(await goal('fragment-price').inputValue(), '');
     assert.equal(await goal('fragment-price').getAttribute('placeholder'), '기본 650');
     await read('arrival', '목표 금액을 입력하세요.');
+    assert.equal(await goal('balance').isVisible(), false);
+    await read('opening-balance', '0 메소');
     await read('boss-income', '0 메소');
     await read('weekly-hunt', '—');
     await read('weekly-total', '—');
@@ -105,6 +111,7 @@ async function main() {
     assert.equal(await goal('balance').inputValue(), '0.000012');
     assert.equal(await goal('hunt-days').inputValue(), '7');
     await read('amount-note', '1억 1 메소');
+    await read('opening-balance', '1200 메소');
     await read('current-balance', '1200 메소');
     await page.evaluate(() => {
       localStorage.setItem('meso-goal.plan.v1', JSON.stringify({
@@ -116,7 +123,7 @@ async function main() {
     assert.equal(await goal('balance').inputValue(), '60.00000001');
     await read('current-balance', '60억 1 메소');
     await goal('amount').fill('1');
-    await goal('balance').fill('0');
+    await setOpening('0');
     await goal('sessions').fill('0');
     await read('arrival', '사냥 수입 또는 주간 보스 수익을 설정하세요.');
     await read('weekly-total', '0 메소');
@@ -196,6 +203,7 @@ async function main() {
     await read('weekly-hunt', '2억 4570만 메소');
     await read('weekly-total', '10억 6320만 메소');
     const breakdown = page.getByText('수익 내역과 계산 기준', { exact: true });
+    assert.equal(await goal('current-balance').isVisible(), true);
     assert.equal(await goal('remaining').isVisible(), true);
     assert.equal(await goal('weekly-total').isVisible(), true);
     assert.equal(await goal('boss-income').isVisible(), false);
@@ -228,9 +236,9 @@ async function main() {
     await goal('hunt-days').fill('7');
     await goal('amount').fill('10.63200001');
     await read('days', '8');
-    await goal('balance').fill('10.63200001');
+    await setOpening('10.63200001');
     await read('days', '0');
-    await goal('balance').fill('0');
+    await setOpening('0');
 
     const memo = goal('diary-memo');
     const save = page.getByRole('button', { name: '일지 남기기' });
@@ -274,6 +282,67 @@ async function main() {
     await read('current-balance', '5000만 메소');
     await read('days', '7');
 
+    const edit = latest.getByRole('button', { name: /기록 수정$/ });
+    const remove = latest.getByRole('button', { name: /기록 삭제$/ });
+    const editSave = goal('diary-save');
+    await setOpening('0.25');
+    await read('opening-balance', '2500만 메소');
+    await read('current-balance', '7500만 메소');
+    await memo.fill('새 기록 초안');
+    await edit.press('Enter');
+    assert.equal(await goal('diary-income').inputValue(), '50000000');
+    assert.equal(await goal('diary-income').evaluate(input => input === document.activeElement), true);
+    await memo.fill('취소할 수정');
+    await goal('diary-cancel').press('Enter');
+    assert.equal(await memo.inputValue(), '새 기록 초안');
+    assert.equal(await edit.evaluate(button => button === document.activeElement), true);
+    await edit.press('Enter');
+    await goal('diary-income').fill('100000000');
+    await memo.fill('정산 후 수익 수정');
+    await page.clock.setFixedTime(new Date('2026-11-30T14:00:00+09:00'));
+    await editSave.press('Enter');
+    assert.equal(await latest.locator('time').textContent(), '2026년 11월 29일');
+    assert.equal(await latest.locator('p').textContent(), '정산 후 수익 수정');
+    assert.equal(await memo.inputValue(), '새 기록 초안');
+    await read('current-balance', '1억 2500만 메소');
+    await goal('amount').fill('11');
+    await read('days', '7');
+    await page.reload();
+    await read('opening-balance', '2500만 메소');
+    await read('current-balance', '1억 2500만 메소');
+    assert.equal(await latest.locator('p').textContent(), '정산 후 수익 수정');
+    await edit.press('Enter');
+    await memo.fill('이 탭의 미저장 수정');
+    const otherTab = await context.newPage();
+    await otherTab.goto(goalUrl);
+    await otherTab.evaluate(key => {
+      const entry = JSON.parse(localStorage.getItem(key));
+      localStorage.setItem(key, JSON.stringify({ ...entry, text: '다른 탭에서 저장한 기록' }));
+    }, await latest.getAttribute('data-entry-key'));
+    await latest.getByText('다른 탭에서 저장한 기록').waitFor();
+    await editSave.press('Enter');
+    await goal('diary-error').filter({ hasText: '다른 탭에서 바뀐 기록' }).waitFor();
+    assert.equal(await memo.inputValue(), '이 탭의 미저장 수정');
+    await goal('diary-cancel').press('Enter');
+    await otherTab.close();
+
+    await remove.press('Enter');
+    const confirm = page.getByRole('dialog', { name: '일지 기록을 삭제할까요?' });
+    await confirm.waitFor();
+    assert.equal(await confirm.getByRole('button', { name: '취소' }).evaluate(button => button === document.activeElement), true);
+    await page.keyboard.press('Escape');
+    await confirm.waitFor({ state: 'hidden' });
+    assert.equal(await remove.evaluate(button => button === document.activeElement), true);
+    await read('current-balance', '1억 2500만 메소');
+    await remove.press('Enter');
+    await confirm.getByRole('button', { name: '기록 삭제' }).press('Enter');
+    await latest.getByText('기존 메모').waitFor();
+    await read('current-balance', '2500만 메소');
+    await read('days', '8');
+    await page.reload();
+    assert.equal(await goal('diary-list').locator('li').count(), 1);
+    await read('current-balance', '2500만 메소');
+
     for (const width of [1280, 390, 320]) {
       await page.setViewportSize({ width, height: 900 });
       await breakdown.press('Enter');
@@ -299,7 +368,7 @@ async function main() {
     const help = page.getByRole('button', { name: /도움말/ });
     await help.press('Enter');
     assert.equal(await page.locator('#uxHelp').evaluate(dialog => dialog.open), true);
-    assert.equal(await page.locator('#uxHelp .ux-guide-step').count(), 4);
+    assert.equal(await page.locator('#uxHelp .ux-guide-step').count(), 5);
     await page.keyboard.press('Escape');
     assert.equal(await help.evaluate(button => button === document.activeElement), true);
     assert.deepEqual(errors, []);

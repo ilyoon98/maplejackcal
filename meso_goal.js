@@ -103,6 +103,7 @@
   function update() {
     const target = amount('amount', null);
     const startBalance = amount('balance', 0n);
+    field('opening-balance').textContent = money(startBalance);
     const balance = startBalance === null ? null
       : diaryEntries.reduce((total, entry) => total + BigInt(entry.meso ?? 0), startBalance);
     const sessions = numericInput('sessions', '0~48회에서 0.5회 단위로 입력하세요.');
@@ -163,7 +164,7 @@
 
     let arrival;
     if (target === null) arrival = '목표 금액을 입력하세요.';
-    else if (balance === null) arrival = '현재 보유 메소를 확인하세요.';
+    else if (balance === null) arrival = '일지의 시작 보유 메소를 확인하세요.';
     else if (days === 0) arrival = '이미 목표 메소를 모았어요.';
     else if (huntDays === null) arrival = '주간 사냥 일수를 입력하세요.';
     else if (weeklyTotal === null && sessions === null) arrival = '하루 소재 횟수를 입력하세요.';
@@ -180,12 +181,17 @@
     field('arrival').textContent = arrival;
   }
 
-  function savePlan() {
+  function savePlan(errorField = 'storage-error') {
     const values = Object.fromEntries(planFields.map(name => [name, field(name).value]));
     const selections = Object.fromEntries(options.map(name => [name, field(name).checked]));
-    field('storage-error').hidden = storage.write(planKey, {
+    const saved = storage.write(planKey, {
       ...values, amountUnit: 'eok', balanceUnit: 'eok', options: selections, ratesSource
     });
+    field(errorField).hidden = saved;
+    if (saved) {
+      field('storage-error').hidden = true;
+      field('balance-storage-error').hidden = true;
+    }
   }
 
   const characterInput = field('character');
@@ -207,7 +213,7 @@
       if (['character', 'drop', 'meso'].includes(name)) resetLookup();
       if (name === 'drop' || name === 'meso') ratesSource = null;
       update();
-      savePlan();
+      savePlan(name === 'balance' ? 'balance-storage-error' : 'storage-error');
     });
   }
   for (const name of options) {
@@ -274,28 +280,56 @@
     }
   });
 
+  const diaryForm = field('diary-form');
+  const diaryList = field('diary-list');
+  const diaryFields = ['diary-income', 'diary-sessions', 'diary-memo'].map(field);
+  let diaryEdit = null;
+
+  function readDiaryEntry(key) {
+    const entry = storage.read(key);
+    if (typeof entry?.text !== 'string' || !Number.isFinite(entry.at) || Math.abs(entry.at) > 8.64e15) return null;
+    return {
+      key, at: entry.at, text: entry.text,
+      meso: Number.isSafeInteger(entry.meso) && entry.meso >= 0 ? entry.meso : null,
+      sessions: Number.isFinite(entry.sessions) && entry.sessions >= 0 ? entry.sessions : null
+    };
+  }
+
+  function isCurrentDiaryEntry(entry) {
+    const current = readDiaryEntry(entry.key);
+    return current && current.at === entry.at && current.text === entry.text
+      && current.meso === entry.meso && current.sessions === entry.sessions;
+  }
+
+  function diaryAction(label, date, handler) {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'ux-button';
+    button.textContent = label;
+    button.setAttribute('aria-label', date + ' 기록 ' + label);
+    button.addEventListener('click', handler);
+    return button;
+  }
+
   function renderDiary() {
     diaryEntries = [];
     try {
       diaryEntries = Object.keys(localStorage).filter(key => key.startsWith(diaryPrefix))
-        .map(key => storage.read(key))
-        .filter(entry => typeof entry?.text === 'string' && Number.isFinite(entry.at) && Math.abs(entry.at) <= 8.64e15)
-        .map(entry => ({
-          ...entry,
-          meso: Number.isSafeInteger(entry.meso) && entry.meso >= 0 ? entry.meso : null,
-          sessions: Number.isFinite(entry.sessions) && entry.sessions >= 0 ? entry.sessions : null
-        }))
+        .map(readDiaryEntry)
+        .filter(Boolean)
         .sort((first, second) => second.at - first.at);
     } catch {
       // Browser storage may be unavailable. Saving reports the error next to the memo.
     }
-    const list = field('diary-list');
-    list.replaceChildren(...diaryEntries.map(entry => {
+    diaryList.replaceChildren(...diaryEntries.map(entry => {
       const row = document.createElement('li');
+      row.dataset.entryKey = entry.key;
+      const content = document.createElement('div');
+      content.className = 'goal-diary-entry';
       const date = document.createElement('time');
       date.dateTime = new Date(entry.at).toISOString();
       date.textContent = dateFormat.format(entry.at);
-      row.append(date);
+      content.append(date);
       const values = [
         entry.meso === null ? '' : '실제 수익 ' + money(entry.meso),
         entry.sessions === null ? '' : '소재 ' + number.format(entry.sessions) + '회'
@@ -308,26 +342,88 @@
           line.textContent = value;
           info.append(line);
         }
-        row.append(info);
+        content.append(info);
       }
       if (entry.text) {
         const memo = document.createElement('p');
         memo.textContent = entry.text;
-        row.append(memo);
+        content.append(memo);
       }
+      const actions = document.createElement('div');
+      actions.className = 'goal-diary-entry-actions';
+      const edit = diaryAction('수정', date.textContent, () => beginDiaryEdit(entry));
+      edit.dataset.diaryEdit = '';
+      edit.disabled = Boolean(diaryEdit);
+      actions.append(edit, diaryAction('삭제', date.textContent, () => deleteDiaryEntry(entry)));
+      row.append(content, actions);
       return row;
     }));
-    list.hidden = !diaryEntries.length;
+    diaryList.hidden = !diaryEntries.length;
     field('diary-empty').hidden = Boolean(diaryEntries.length);
   }
 
-  const memo = field('diary-memo');
-  const diaryForm = field('diary-form');
   function diaryInputs() {
     const meso = amount('diary-income', null);
     const sessions = numericInput('diary-sessions', '0~48회에서 0.5회 단위로 입력하세요.');
     return { meso, sessions };
   }
+
+  function fillDiary(values) {
+    diaryFields.forEach((input, index) => { input.value = values[index]; });
+    diaryInputs();
+    setNote('diary-error', '');
+    field('diary-save').textContent = diaryEdit ? '수정 저장' : '일지 남기기';
+    field('diary-cancel').hidden = !diaryEdit;
+    setNote('diary-mode', diaryEdit ? dateFormat.format(diaryEdit.entry.at) + ' 기록 수정 중' : '');
+    diaryList.querySelectorAll('[data-diary-edit]').forEach(button => { button.disabled = Boolean(diaryEdit); });
+  }
+
+  function beginDiaryEdit(entry) {
+    diaryEdit = { entry, draft: diaryFields.map(input => input.value) };
+    fillDiary([entry.meso ?? '', entry.sessions ?? '', entry.text]);
+    field('diary-income').focus();
+  }
+
+  function endDiaryEdit() {
+    const { draft } = diaryEdit;
+    diaryEdit = null;
+    fillDiary(draft);
+  }
+
+  function focusDiaryEntry(key) {
+    const row = Array.from(diaryList.children).find(item => item.dataset.entryKey === key);
+    const button = row?.querySelector('button:not(:disabled)');
+    (button ?? field('diary-title')).focus();
+  }
+
+  field('diary-cancel').addEventListener('click', () => {
+    const { key } = diaryEdit.entry;
+    endDiaryEdit();
+    focusDiaryEntry(key);
+  });
+
+  async function deleteDiaryEntry(entry) {
+    const record = dateFormat.format(entry.at) + ' 기록';
+    const message = entry.meso === null ? record + '을 지웁니다.'
+      : record + '에 저장한 ' + money(entry.meso) + '를 모은 메소에서 뺍니다.';
+    if (!await SiteUX.confirm('일지 기록을 삭제할까요?', message, '기록 삭제')) return;
+    if (!isCurrentDiaryEntry(entry)) {
+      refreshDiary();
+      focusDiaryEntry(entry.key);
+      SiteUX.toast(field('toast'), '다른 탭에서 바뀐 기록입니다. 일지를 다시 확인하세요.', 'notice');
+      return;
+    }
+    if (!storage.remove(entry.key)) {
+      SiteUX.toast(field('toast'), '삭제 실패. 이 브라우저의 저장 설정을 확인한 뒤 다시 시도하세요.', 'notice');
+      return;
+    }
+    const index = diaryEntries.findIndex(item => item.key === entry.key);
+    if (diaryEdit?.entry.key === entry.key) endDiaryEdit();
+    refreshDiary();
+    focusDiaryEntry((diaryEntries[index] ?? diaryEntries.at(-1))?.key);
+    SiteUX.toast(field('toast'), '일지 기록을 삭제했습니다.');
+  }
+
   diaryForm.addEventListener('input', () => {
     diaryInputs();
     setNote('diary-error', '');
@@ -340,23 +436,29 @@
       invalid.focus();
       return;
     }
-    const text = memo.value.trim();
+    const text = field('diary-memo').value.trim();
     if (!text && meso === null && sessions === null) {
       setNote('diary-error', '입력 오류. 실제 수익, 소재 횟수, 메모 중 하나를 적어주세요.', true);
       field('diary-income').focus();
       return;
     }
-    const at = Date.now();
-    const id = at + '-' + crypto.getRandomValues(new Uint32Array(1))[0];
-    if (!storage.write(diaryPrefix + id, { at, text, meso: meso === null ? null : Number(meso), sessions })) {
+    const entry = diaryEdit?.entry;
+    if (entry && !isCurrentDiaryEntry(entry)) {
+      setNote('diary-error', '다른 탭에서 바뀐 기록입니다. 수정 취소 후 일지를 다시 확인하세요.', true);
+      return;
+    }
+    const at = entry?.at ?? Date.now();
+    const key = entry?.key ?? diaryPrefix + at + '-' + crypto.getRandomValues(new Uint32Array(1))[0];
+    if (!storage.write(key, { at, text, meso: meso === null ? null : Number(meso), sessions })) {
       setNote('diary-error', '저장 실패. 이 브라우저의 저장 설정을 확인한 뒤 다시 시도하세요.', true);
       return;
     }
-    diaryForm.reset();
-    diaryInputs();
-    setNote('diary-error', '');
+    if (entry) endDiaryEdit();
+    else fillDiary(['', '', '']);
     refreshDiary();
-    SiteUX.toast(field('toast'), meso === null ? '일지를 이 브라우저에 저장했습니다.'
+    if (entry) focusDiaryEntry(key);
+    SiteUX.toast(field('toast'), entry ? '일지 기록을 수정했습니다.'
+      : meso === null ? '일지를 이 브라우저에 저장했습니다.'
       : '일지를 저장하고 실제 수익 ' + money(meso) + '를 보유 메소에 더했습니다.');
   });
 
