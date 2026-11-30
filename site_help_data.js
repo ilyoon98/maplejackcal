@@ -971,9 +971,9 @@ window.SiteHelpData = {
             "title": "공용 후보 보기",
             "image": "capture-guide/nickname_lookup/archive-list.png",
             "text": "공용 후보 탭을 누르세요.",
-            "alt": "API에서 못 찾은 예시 닉네임과 각각의 확인 시각",
+            "alt": "공용 후보의 페이지 번호와 예시 닉네임",
             "width": 617,
-            "height": 447
+            "height": 539
           }
         ]
       },
@@ -983,7 +983,7 @@ window.SiteHelpData = {
           {
             "title": "닉네임 고르기",
             "image": "capture-guide/nickname_lookup/direct.png",
-            "text": "조회할 한글 두 글자 이름을 입력하세요.",
+            "text": "쉼표나 줄바꿈으로 이름을 나누세요.",
             "alt": "예시 닉네임 두 개가 담긴 입력칸",
             "width": 617,
             "height": 216
@@ -1001,7 +1001,7 @@ window.SiteHelpData = {
             "image": "capture-guide/nickname_lookup/direct-result.png",
             "text": "닉네임 아래의 상태를 확인하세요.",
             "alt": "사용 중과 닉네임 없음으로 표시된 예시 닉네임",
-            "width": 318,
+            "width": 468,
             "height": 132
           }
         ]
@@ -1033,18 +1033,18 @@ window.SiteHelpData = {
           {
             "title": "첫 글자와 끝 글자 고르기",
             "image": "capture-guide/nickname_lookup/range.png",
-            "text": "글자를 비우면 모든 음절을 조합합니다.",
+            "text": "받침 조건은 빈칸에만 적용돼요.",
             "alt": "첫 글자와 끝 글자 입력칸과 받침 조건",
             "width": 617,
-            "height": 263
+            "height": 300
           },
           {
             "title": "후보 고르고 조회하기",
             "image": "capture-guide/nickname_lookup/range-lookup.png",
             "text": "후보를 고른 뒤 조회하세요.",
-            "alt": "이전 후보, 다음 후보와 이 후보 조회 버튼",
+            "alt": "현재 페이지와 페이지 번호, 이 후보 조회 버튼",
             "width": 626,
-            "height": 245
+            "height": 300
           },
           {
             "title": "게임에서 후보 확인하기",
@@ -1052,7 +1052,7 @@ window.SiteHelpData = {
             "text": "후보를 복사해 게임에서 확인하세요.",
             "alt": "글자 조건으로 조회한 닉네임 결과",
             "width": 617,
-            "height": 329
+            "height": 330
           }
         ]
       }

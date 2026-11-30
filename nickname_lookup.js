@@ -5,9 +5,6 @@
   const storageKey = 'maple-nickname-lookup-v1';
   const retentionMs = 30 * 86400000;
   const number = new Intl.NumberFormat('ko-KR');
-  const date = new Intl.DateTimeFormat('ko-KR', {
-    dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Seoul'
-  });
   const states = { found: '사용 중', missing: '닉네임 없음', pending: '미확인' };
   const sharedMessages = {
     dailyLimit: '공용 조회의 24시간 한도에 도달했습니다.',
@@ -18,7 +15,7 @@
   };
   const get = id => document.getElementById('nickname' + id);
   const pause = ms => new Promise(resolve => setTimeout(resolve, ms));
-  const mode = () => document.querySelector('input[name="nicknameMode"]:checked').value;
+  let searchMode = 'manual';
   const rangeSettings = () => ({
     first: core.normalize(get('First').value), last: core.normalize(get('Last').value),
     noFinal: get('NoFinal').checked, page
@@ -50,7 +47,7 @@
   if (batch) {
     cooldown = Number(batch.cooldown) || 0;
     if (batch.range) {
-      document.querySelector('input[name="nicknameMode"][value="range"]').checked = true;
+      searchMode = 'range';
       get('First').value = batch.range.first;
       get('Last').value = batch.range.last;
       get('NoFinal').checked = batch.range.noFinal;
@@ -77,6 +74,62 @@
     get('Status').dataset.tone = tone;
   }
 
+  function renderPagination(pager, current, pages) {
+    pager.hidden = !pages;
+    if (!pages) return;
+    const focused = document.activeElement;
+    const summary = pager.querySelector('[data-page-summary]');
+    pager.dataset.current = current;
+    summary.textContent = `${number.format(current)} / ${number.format(pages)} 페이지`;
+    pager.querySelector('[data-page-controls]').hidden = pages === 1;
+    const previous = pager.querySelector('[data-page-edge="prev"]');
+    const next = pager.querySelector('[data-page-edge="next"]');
+    previous.disabled = current === 1;
+    next.disabled = current === pages;
+    previous.dataset.page = current - 1;
+    next.dataset.page = current + 1;
+
+    const start = Math.max(1, Math.min(current - 1, pages - 2));
+    const visible = pages <= 5
+      ? Array.from({ length: pages }, (_, index) => index + 1)
+      : [...new Set([1, start, start + 1, start + 2, pages])];
+    const numbers = pager.querySelector('[data-page-numbers]');
+    const restoreFocus = numbers.contains(focused) || (pager.contains(focused) && focused.disabled);
+    const children = [];
+    let lastPage = 0;
+    for (const value of visible) {
+      if (lastPage && value > lastPage + 1) {
+        const gap = document.createElement('span');
+        gap.textContent = '…';
+        gap.setAttribute('aria-hidden', 'true');
+        children.push(gap);
+      }
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.className = 'ux-button';
+      button.dataset.page = value;
+      button.setAttribute('aria-label', number.format(value) + ' 페이지');
+      button.textContent = number.format(value);
+      if (value === current) button.setAttribute('aria-current', 'page');
+      children.push(button);
+      lastPage = value;
+    }
+    numbers.replaceChildren(...children);
+    if (restoreFocus) {
+      const target = pages > 1 ? numbers.querySelector('[aria-current="page"]') : summary;
+      if (pages === 1) target.tabIndex = -1;
+      target.focus({ preventScroll: true });
+    }
+  }
+
+  function pageNavigation(pager, onChange) {
+    pager.addEventListener('click', event => {
+      const button = event.target.closest('button[data-page]');
+      if (!button || button.dataset.page === pager.dataset.current) return;
+      void onChange(Number(button.dataset.page));
+    });
+  }
+
   function renderRange() {
     const { first, last, noFinal } = rangeSettings();
     const invalidFirst = first && !core.syllable.test(first);
@@ -87,18 +140,18 @@
     if (invalidLast) inputError(get('Last'), 'RangeError', invalidFirst
       ? '첫 글자와 끝 글자에 한글 음절을 각각 하나씩 입력하세요.' : '끝 글자에 한글 음절 하나를 입력하세요.');
     range = invalidFirst || invalidLast ? null : core.combinations(first, last, noFinal);
+    get('NoFinalHint').hidden = !noFinal;
     const canBrowse = Boolean(range?.pages);
-    get('Pagination').hidden = !canBrowse || range.pages < 2;
     if (!canBrowse) {
+      renderPagination(get('Pagination'), 0, 0);
       get('RangeSummary').textContent = range ? '조건에 맞는 조합이 없습니다. 글자를 지우거나 받침 조건을 해제하세요.' : '';
       return;
     }
     page = Math.min(range.pages, Math.max(1, page));
     const names = range.page(page);
-    get('Prev').disabled = page === 1;
-    get('Next').disabled = page === range.pages;
     const nameRange = names.length === 1 ? names[0] : `${names[0]}~${names.at(-1)}`;
-    get('RangeSummary').textContent = `${nameRange} ${names.length}개`;
+    get('RangeSummary').textContent = `${nameRange} · ${names.length}개`;
+    renderPagination(get('Pagination'), page, range.pages);
   }
 
   function goToPage(next) {
@@ -109,10 +162,13 @@
   }
 
   function renderControls() {
-    const manual = mode() === 'manual';
+    const manual = searchMode === 'manual';
     const busy = Boolean(controller || drawing);
     const randomActive = drawing || (controller && batch?.random);
     get('Options').disabled = busy;
+    get('Options').querySelectorAll('[data-mode]').forEach(button => {
+      button.setAttribute('aria-pressed', String(button.dataset.mode === searchMode));
+    });
     get('Manual').hidden = !manual;
     get('Range').hidden = manual;
     get('Submit').disabled = busy;
@@ -139,9 +195,9 @@
     get('MissingCount').textContent = missing;
     get('FoundCount').textContent = found;
     get('PendingCount').textContent = names.length - checked;
-    get('ResultScope').hidden = single && !batch.restored;
-    get('ResultScope').textContent = `${checked} / ${names.length}개 조회` +
-      (batch.restored && batch.updatedAt ? ` · ${date.format(batch.updatedAt)} 결과` : '');
+    get('ResultScope').hidden = single;
+    const rangePage = batch.range ? `${number.format(batch.range.page)}페이지 ` : '';
+    get('ResultScope').textContent = `${rangePage}${checked} / ${names.length}개 조회`;
     const storage = batch.storage || [];
     const failed = storage.filter(value => value === 'failed').length;
     const summary = get('ServerSummary');
@@ -174,7 +230,7 @@
   }
 
   function readQuery() {
-    if (mode() === 'manual') {
+    if (searchMode === 'manual') {
       const field = get('Names');
       const { names, invalid } = core.parseNames(field.value);
       let message = '';
@@ -206,7 +262,7 @@
 
   function retryMessage() {
     return cooldown > Date.now()
-      ? `호출 제한. ${date.format(cooldown)} (한국 시간) 이후 다시 조회하세요.`
+      ? `호출 제한. 약 ${Math.ceil((cooldown - Date.now()) / 60000)}분 뒤 다시 조회하세요.`
       : '호출 제한. 잠시 뒤 다시 조회하세요. 일일 한도에 도달했다면 다음 날 다시 시도하세요.';
   }
 
@@ -252,7 +308,7 @@
     firstProgress = false;
   }
 
-  async function loadArchive(pageNumber = get('ArchivePanel').hidden ? 0 : archivePage, opener) {
+  async function loadArchive(pageNumber = get('ArchivePanel').hidden ? 0 : archivePage) {
     archiveRequest?.abort();
     const request = new AbortController();
     archiveRequest = request;
@@ -274,20 +330,14 @@
         const item = document.createElement('li');
         const name = document.createElement('strong');
         name.textContent = entry.name;
-        const when = document.createElement('time');
-        when.dateTime = new Date(entry.checkedAt).toISOString();
-        when.textContent = date.format(entry.checkedAt);
-        item.append(name, when);
+        item.append(name);
         return item;
       });
       get('ArchiveNames').replaceChildren(...rows);
       listStatus.textContent = rows.length
         ? `후보 ${number.format(result.missing)}개`
         : '공용 목록에 아직 후보가 없습니다.';
-      get('ArchivePages').hidden = result.pages < 2;
-      get('ArchivePrev').disabled = archivePage <= 1;
-      get('ArchiveNext').disabled = archivePage >= result.pages;
-      if (opener?.disabled) listStatus.focus({ preventScroll: true });
+      renderPagination(get('ArchivePages'), archivePage, rows.length ? result.pages : 0);
     } catch (error) {
       if (request.signal.aborted) return;
       status.textContent = '전체 진행도를 불러오지 못했습니다.';
@@ -403,7 +453,6 @@
         batch.storage[index] = cached ? 'reused' : serverSaved === true ? 'saved' : serverSaved === false ? 'failed' : 'personal';
       }
       batch.updatedAt = Date.now();
-      batch.restored = false;
       saveBatch();
       renderResults();
     };
@@ -471,8 +520,10 @@
     search(get('Submit'), readQuery);
   });
   get('Stop').addEventListener('click', () => controller?.abort());
-  get('Options').addEventListener('change', event => {
-    if (event.target.name === 'nicknameMode') {
+  get('Options').addEventListener('click', event => {
+    const button = event.target.closest('button[data-mode]');
+    if (button && button.dataset.mode !== searchMode) {
+      searchMode = button.dataset.mode;
       status('');
       renderControls();
     }
@@ -489,12 +540,7 @@
   }
   get('First').addEventListener('compositionend', updateRange);
   get('Last').addEventListener('compositionend', updateRange);
-  get('Prev').addEventListener('click', () => {
-    if (goToPage(page - 1) && page === 1) get('Next').focus();
-  });
-  get('Next').addEventListener('click', () => {
-    if (goToPage(page + 1) && page === range.pages) get('Prev').focus();
-  });
+  pageNavigation(get('Pagination'), goToPage);
   get('ResultFilter').addEventListener('change', renderResults);
   const tabs = [get('SearchTab'), get('ArchiveTab')];
   function chooseTab(index) {
@@ -516,8 +562,7 @@
       tabs[next].focus();
     });
   });
-  get('ArchivePrev').addEventListener('click', event => void loadArchive(archivePage - 1, event.currentTarget));
-  get('ArchiveNext').addEventListener('click', event => void loadArchive(archivePage + 1, event.currentTarget));
+  pageNavigation(get('ArchivePages'), loadArchive);
   get('Copy').addEventListener('click', async () => {
     const names = batch.names.filter((_, index) => batch.results[index] === 'missing');
     try {
@@ -527,7 +572,6 @@
       SiteUX.toast(get('Toast'), '브라우저의 클립보드 권한을 확인한 뒤 다시 복사하세요.', 'warning');
     }
   });
-  if (batch) batch.restored = true;
   renderRange();
   renderControls();
   renderResults();

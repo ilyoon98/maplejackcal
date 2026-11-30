@@ -31,7 +31,7 @@
   }
 
   function parseNames(value) {
-    const tokens = normalize(value).split(/[\s,，]+/u).filter(Boolean);
+    const tokens = value.split(/[,，\r\n]+/u).map(normalize).filter(Boolean);
     const names = [...new Set(tokens)];
     return { names, invalid: names.find(name => !nickname.test(name)) };
   }
@@ -50,9 +50,7 @@
   }
 
   function axis(letter, noFinal) {
-    if (letter) {
-      return { count: noFinal && (letter.charCodeAt(0) - firstCode) % 28 ? 0 : 1, at: () => letter };
-    }
+    if (letter) return { count: 1, at: () => letter };
     const step = noFinal ? 28 : 1;
     return { count: syllableCount / step, at: index => String.fromCharCode(firstCode + index * step) };
   }

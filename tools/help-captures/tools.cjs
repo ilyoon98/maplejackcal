@@ -16,12 +16,14 @@ const recipes = {
   'nickname_lookup.html': {
     async prepare(page) {
       await page.clock.setFixedTime(new Date('2026-11-29T03:00:00Z'));
-      await page.route('**/api/nickname-check?*', route => route.fulfill({ json: {
-        checked: 246, total: 124813584, missing: 2, page: 1, pages: 1, names: [
-          { name: '가루', checkedAt: Date.parse('2026-11-29T02:30:00Z') },
-          { name: '온솔', checkedAt: Date.parse('2026-11-29T01:20:00Z') }
-        ]
-      } }));
+      await page.route('**/api/nickname-check?*', route => {
+        const page = Number(new URL(route.request().url()).searchParams.get('page')) || 1;
+        const names = Array.from({ length: page === 1 ? 50 : 3 }, (_, i) => ({
+          name: nickname.nameAt(10000 + (page - 1) * 50 + i),
+          checkedAt: Date.parse('2026-11-29T02:30:00Z')
+        }));
+        return route.fulfill({ json: { checked: 246, total: 124813584, missing: 53, page, pages: 2, names } });
+      });
       await page.route('**/api/nickname-check', route => route.fulfill({ json: {
         ...(route.request().method() === 'GET'
           ? { checked: 246, total: 124813584 }
@@ -34,23 +36,26 @@ const recipes = {
       await shot('archive-progress', ['.nickname-archive-count'], { crop: ['#nicknameArchiveTitle', '#nicknameArchiveTab'] });
       await page.locator('#nicknameArchiveTab').click();
       await page.locator('#nicknameArchiveNames li').first().waitFor();
-      await shot('archive-list', ['#nicknameArchiveTab', '#nicknameArchiveNames'], { crop: ['#nicknameArchiveListStatus'] });
+      await shot('archive-list', ['#nicknameArchiveTab', '#nicknameArchivePages'], {
+        crop: ['#nicknameArchiveListStatus', page.locator('#nicknameArchiveNames li').nth(9)]
+      });
       await page.locator('#nicknameSearchTab').click();
-      await page.locator('#nicknameNames').fill('예시, 가루');
+      await page.locator('#nicknameNames').fill('예시, 가루\n온솔');
       await shot('direct', ['#nicknameNames'], { crop: ['label[for="nicknameNames"]'] });
       await shot('direct-lookup', ['#nicknameSubmit'], { crop: ['#nicknameRandom'] });
       await page.locator('#nicknameSubmit').click();
       await page.waitForFunction(() => document.querySelector('#nicknameStatus').textContent.includes('조회 완료'));
-      await shot('direct-result', ['#nicknameRows li[data-state="found"]', '#nicknameRows li[data-state="missing"]']);
-      await page.getByRole('radio', { name: '글자 조건' }).check();
-      await page.locator('#nicknameFirst').fill('가');
-      await shot('range', ['.nickname-filters'], { crop: ['#nicknameRangeHint'] });
+      await shot('direct-result', ['#nicknameRows li[data-state="found"]', page.locator('#nicknameRows li[data-state="missing"]').first()]);
+      await page.getByRole('button', { name: '글자 조건' }).click();
+      await page.locator('#nicknameFirst').fill('달');
+      await page.locator('#nicknameNoFinal').check();
+      await shot('range', ['.nickname-filters'], { crop: ['#nicknameNoFinalHint'] });
       await shot('range-lookup', ['#nicknamePagination', '#nicknameSubmit'], { crop: ['#nicknameRangeSummary'], order: true });
       await page.locator('#nicknameLast').fill('루');
       await page.locator('#nicknameSubmit').click();
       await page.waitForFunction(() => document.querySelector('#nicknameStatus').textContent.includes('조회 완료'));
       await shot('range-result', ['#nicknameRows li', '#nicknameCopy'], { crop: ['#nicknameResultTitle'] });
-      await page.getByRole('radio', { name: '직접 입력' }).check();
+      await page.getByRole('button', { name: '직접 입력' }).click();
       let randomRequests = 0;
       await page.route('**/api/nickname-check', route => {
         if (route.request().method() === 'GET') return route.fulfill({ json: { checked: 346, total: 124813584 } });

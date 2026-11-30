@@ -22,7 +22,10 @@ test('every Hangul pair is addressable by page in code point order', () => {
   assert.deepEqual(ending.page(1).slice(0, 2), ['가달', '각달']);
   assert.equal(core.combinations('', '', true).total, 159201);
   assert.deepEqual(core.combinations('가', '', true).page(1).slice(0, 3), ['가가', '가개', '가갸']);
-  assert.equal(core.combinations('달', '', true).total, 0);
+  assert.equal(core.combinations('달', '', true).total, 399);
+  assert.deepEqual(core.combinations('달', '', true).page(1).slice(0, 3), ['달가', '달개', '달갸']);
+  assert.deepEqual(core.combinations('', '빛', true).page(1).slice(0, 3), ['가빛', '개빛', '갸빛']);
+  assert.deepEqual(core.combinations('달', '빛', true).page(1), ['달빛']);
 });
 
 test('direct input accepts decomposed Hangul and deduplicates normalized names', () => {
@@ -30,6 +33,8 @@ test('direct input accepts decomposed Hangul and deduplicates normalized names',
     names: ['단풍', '달빛', '여울'], invalid: undefined
   });
   assert.equal(core.parseNames('단풍, ㄱ나').invalid, 'ㄱ나');
+  assert.deepEqual(core.parseNames('단풍 , 달빛\r\n 여울').names, ['단풍', '달빛', '여울']);
+  assert.equal(core.parseNames('단풍 달빛').invalid, '단풍 달빛');
 });
 
 test('random suggestions contain two Hangul syllables and do not repeat entered names', () => {

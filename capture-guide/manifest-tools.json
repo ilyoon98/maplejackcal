@@ -632,10 +632,10 @@
     "image": "capture-guide/nickname_lookup/archive-list.png",
     "highlights": [
       "#nicknameArchiveTab",
-      "#nicknameArchiveNames"
+      "#nicknameArchivePages"
     ],
     "width": 617,
-    "height": 447,
+    "height": 539,
     "viewport": {
       "width": 472,
       "height": 1000
@@ -675,9 +675,9 @@
     "image": "capture-guide/nickname_lookup/direct-result.png",
     "highlights": [
       "#nicknameRows li[data-state=\"found\"]",
-      "#nicknameRows li[data-state=\"missing\"]"
+      "locator('#nicknameRows li[data-state=\"missing\"]').first()"
     ],
-    "width": 318,
+    "width": 468,
     "height": 132,
     "viewport": {
       "width": 472,
@@ -692,7 +692,7 @@
       ".nickname-filters"
     ],
     "width": 617,
-    "height": 263,
+    "height": 300,
     "viewport": {
       "width": 472,
       "height": 1000
@@ -707,7 +707,7 @@
       "#nicknameSubmit"
     ],
     "width": 626,
-    "height": 245,
+    "height": 300,
     "viewport": {
       "width": 472,
       "height": 1000
@@ -722,7 +722,7 @@
       "#nicknameCopy"
     ],
     "width": 617,
-    "height": 329,
+    "height": 330,
     "viewport": {
       "width": 472,
       "height": 1000
