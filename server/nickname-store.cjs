@@ -3,6 +3,7 @@
 const { createHash, randomUUID } = require('node:crypto');
 const { redisCommand } = require('./rate-store.cjs');
 const { intervalMs } = require('../nickname_lookup_core.js');
+const { createNicknameArchive, RECORD, retentionMs } = require('./nickname-archive.cjs');
 
 const prefix = '{maplejackcal:nickname:v1}';
 const cacheTtl = { found: 86400, missing: 900 };
@@ -52,19 +53,27 @@ end
 return {cached, admitted, used + limit >= 4 and gate or waiting, ''}
 `;
 
-const COMPLETE = `
+const COMPLETE = RECORD + `
 local pause = tonumber(ARGV[2])
 if pause > 0 and pause > redis.call('PTTL', KEYS[1]) then
   redis.call('SET', KEYS[1], '1', 'PX', pause)
 end
 local saved = {}
-for i = 2, #KEYS, 2 do
+local now = tonumber(ARGV[3])
+local retention = tonumber(ARGV[4])
+for i = 4, #KEYS, 3 do
   if redis.call('GET', KEYS[i]) == ARGV[1] then
-    local value = ARGV[i+1]
-    local ttl = tonumber(ARGV[i+2])
+    local n = (i - 4) / 3
+    local j = 5 + n * 6
+    local value = ARGV[j]
+    local ttl = tonumber(ARGV[j+1])
     if ttl > 0 then
+      local offset = tonumber(ARGV[j+2])
+      if offset >= 0 then
+        remember(KEYS[2], KEYS[3], KEYS[i+2], offset, ARGV[j+3], ARGV[j+4], tonumber(ARGV[j+5]), now, retention)
+      end
       redis.call('SET', KEYS[i+1], value, 'EX', ttl)
-      table.insert(saved, i / 2)
+      table.insert(saved, n + 1)
     end
     redis.call('DEL', KEYS[i])
   end
@@ -75,6 +84,7 @@ return saved
 function createNicknameStore(apiKey, env = process.env, command = redisCommand(env), scope = '') {
   if (!command || !apiKey) return null;
   const cachePrefix = prefix + (env.VERCEL_ENV === 'preview' ? ':preview' : '') + scope;
+  const archive = createNicknameArchive(command, cachePrefix);
   const quotaPrefix = prefix + ':quota:' + createHash('sha256').update(apiKey).digest('hex');
   const pauseKey = quotaPrefix + ':pause';
   const resultKey = name => cachePrefix + ':result:' + name;
@@ -101,17 +111,19 @@ function createNicknameStore(apiKey, env = process.env, command = redisCommand(e
   }
 
   async function complete(owner, results, ratePauseMs) {
-    const keys = [pauseKey];
+    const keys = [pauseKey, archive.total, archive.candidates];
     const values = [];
     for (const { name, state, checkedAt, data, ttl } of results) {
-      keys.push(lockKey(name), resultKey(name));
-      values.push(JSON.stringify({ state, checkedAt, data }), ttl ?? cacheTtl[state] ?? 0);
+      const bit = !scope && (state === 'found' || state === 'missing') ? archive.position(name) : null;
+      keys.push(lockKey(name), resultKey(name), bit?.key ?? archive.total);
+      values.push(JSON.stringify({ state, checkedAt, data }), ttl ?? cacheTtl[state] ?? 0,
+        bit?.offset ?? -1, name, state, checkedAt ?? 0);
     }
-    const saved = await command(['EVAL', COMPLETE, keys.length, ...keys, owner, Math.ceil(ratePauseMs), ...values]);
+    const saved = await command(['EVAL', COMPLETE, keys.length, ...keys, owner, Math.ceil(ratePauseMs), Date.now(), retentionMs, ...values]);
     return new Set(saved.map(index => results[index - 1].name));
   }
 
-  return { reserve, complete };
+  return { reserve, complete, overview: archive.overview };
 }
 
 module.exports = { createNicknameStore };

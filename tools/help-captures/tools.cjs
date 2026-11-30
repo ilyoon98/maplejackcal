@@ -15,12 +15,26 @@ const recipes = {
   'nickname_lookup.html': {
     async prepare(page) {
       await page.clock.setFixedTime(new Date('2026-11-29T03:00:00Z'));
+      await page.route('**/api/nickname-check?*', route => route.fulfill({ json: {
+        checked: 246, total: 124813584, missing: 2, page: 1, pages: 1, names: [
+          { name: '가루', checkedAt: Date.parse('2026-11-29T02:30:00Z') },
+          { name: '온솔', checkedAt: Date.parse('2026-11-29T01:20:00Z') }
+        ]
+      } }));
       await page.route('**/api/nickname-check', route => route.fulfill({ json: {
-        results: route.request().postDataJSON().names.map(name => ({ name, state: name === '예시' ? 'found' : 'missing', saved: true }))
+        ...(route.request().method() === 'GET'
+          ? { checked: 246, total: 124813584 }
+          : { results: route.request().postDataJSON().names.map(name => ({ name, state: name === '예시' ? 'found' : 'missing', saved: true })) })
       } }));
     },
     async capture(page, shot) {
       await page.setViewportSize({ width: 472, height: 1000 });
+      await page.getByText('246', { exact: true }).waitFor();
+      await shot('archive-progress', ['.nickname-archive-count'], { crop: ['#nicknameArchiveTitle', '#nicknameArchive > summary'] });
+      await page.locator('#nicknameArchive > summary').click();
+      await page.locator('#nicknameArchiveNames li').first().waitFor();
+      await shot('archive-list', ['#nicknameArchive > summary', '#nicknameArchiveNames'], { crop: ['#nicknameArchiveListStatus'] });
+      await page.locator('#nicknameArchive > summary').click();
       await page.locator('#nicknameNames').fill('예시, 가루');
       await shot('direct', ['#nicknameNames'], { crop: ['label[for="nicknameNames"]'] });
       await shot('direct-lookup', ['#nicknameSubmit'], { crop: ['.nickname-key'] });
@@ -38,7 +52,9 @@ const recipes = {
       await page.getByRole('radio', { name: '직접 입력' }).check();
       let randomRequests = 0;
       await page.route('**/api/nickname-check', route => route.fulfill({ json: {
-        results: route.request().postDataJSON().names.map(name => ({ name, state: ++randomRequests <= 98 ? 'found' : 'missing', saved: true }))
+        ...(route.request().method() === 'GET'
+          ? { checked: 346, total: 124813584 }
+          : { results: route.request().postDataJSON().names.map(name => ({ name, state: ++randomRequests <= 98 ? 'found' : 'missing', saved: true })) })
       } }));
       await shot('random-lookup', ['#nicknameRandom'], { crop: ['#nicknameSubmit', '.nickname-key'] });
       await page.locator('#nicknameRandom').click();

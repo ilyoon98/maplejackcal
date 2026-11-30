@@ -22,6 +22,8 @@
   let checking = [];
   let cooldown = 0;
   let saved = true;
+  let archivePage = 1;
+  let archiveRequest;
   let batch = JsonStorage.local.read(storageKey);
 
   if (!batch || !Number.isFinite(batch.startedAt) || Date.now() - batch.startedAt >= retentionMs ||
@@ -248,6 +250,58 @@
     renderResults();
   }
 
+  async function loadArchive(pageNumber = get('Archive').open ? archivePage : 0, opener) {
+    archiveRequest?.abort();
+    const request = new AbortController();
+    archiveRequest = request;
+    const status = get('ArchiveStatus');
+    const listStatus = get('ArchiveListStatus');
+    const refresh = get('ArchiveRefresh');
+    refresh.setAttribute('aria-busy', 'true');
+    status.textContent = '공용 진행도를 불러오는 중…';
+    if (pageNumber) listStatus.textContent = '공용 후보를 불러오는 중…';
+    try {
+      const response = await fetch('/api/nickname-check' + (pageNumber ? '?page=' + pageNumber : ''), {
+        signal: AbortSignal.any([request.signal, AbortSignal.timeout(15000)]), cache: 'no-store'
+      });
+      if (!response.ok) throw new Error('Nickname archive unavailable');
+      const result = await response.json();
+      request.signal.throwIfAborted();
+      get('ArchiveChecked').textContent = number.format(result.checked);
+      const progress = get('ArchiveProgress');
+      progress.hidden = false;
+      progress.max = result.total;
+      progress.value = result.checked;
+      status.textContent = result.importing ? '이전에 저장된 기록을 집계 중입니다. 새로고침하면 반영된 수를 볼 수 있어요.' : '';
+      if (!pageNumber) return;
+      archivePage = result.page;
+      const rows = result.names.map(entry => {
+        const item = document.createElement('li');
+        const name = document.createElement('strong');
+        name.textContent = entry.name;
+        const when = document.createElement('time');
+        when.dateTime = new Date(entry.checkedAt).toISOString();
+        when.textContent = date.format(entry.checkedAt);
+        item.append(name, when);
+        return item;
+      });
+      get('ArchiveNames').replaceChildren(...rows);
+      listStatus.textContent = rows.length
+        ? `후보 ${number.format(result.missing)}개. ${number.format(archivePage)} / ${number.format(result.pages)} 페이지. 확인 시각은 한국 시간입니다.`
+        : '공용 목록에 아직 후보가 없습니다.';
+      get('ArchivePages').hidden = result.pages < 2;
+      get('ArchivePrev').disabled = archivePage <= 1;
+      get('ArchiveNext').disabled = archivePage >= result.pages;
+      if (opener?.disabled) listStatus.focus({ preventScroll: true });
+    } catch (error) {
+      if (request.signal.aborted) return;
+      status.textContent = '공용 기록을 불러오지 못했습니다. 새로고침을 눌러 다시 시도하세요.';
+      if (pageNumber) listStatus.textContent = '공용 후보 조회에 실패했습니다.';
+    } finally {
+      if (archiveRequest === request) refresh.removeAttribute('aria-busy');
+    }
+  }
+
   function pendingRandom() {
     return batch?.random && Date.now() - batch.startedAt < retentionMs && batch.results.includes(null);
   }
@@ -387,6 +441,7 @@
       showChecking([]);
       renderControls();
       if (returnFocus) button.focus({ preventScroll: true });
+      void loadArchive();
     }
   }
 
@@ -428,6 +483,10 @@
     if (goToPage(page + 1) && page === range.pages) get('PageNumber').focus();
   });
   get('ResultFilter').addEventListener('change', renderResults);
+  get('Archive').addEventListener('toggle', () => { if (get('Archive').open) void loadArchive(); });
+  get('ArchiveRefresh').addEventListener('click', () => void loadArchive());
+  get('ArchivePrev').addEventListener('click', event => void loadArchive(archivePage - 1, event.currentTarget));
+  get('ArchiveNext').addEventListener('click', event => void loadArchive(archivePage + 1, event.currentTarget));
   get('Copy').addEventListener('click', async () => {
     const names = batch.names.filter((_, index) => batch.results[index] === 'missing');
     try {
@@ -441,4 +500,6 @@
   renderRange();
   renderControls();
   renderResults();
+  get('ArchiveTotal').textContent = '/ ' + number.format(core.totalNames) + '개 조회됨';
+  void loadArchive();
 })();

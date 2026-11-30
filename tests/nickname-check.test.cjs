@@ -4,9 +4,11 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const { createHandler } = require('../api/nickname-check.js');
 
-function request(handler, names) {
+function request(handler, names, url) {
   return new Promise((resolve, reject) => {
-    const req = { method: 'POST', headers: { 'content-type': 'application/json' }, body: { names } };
+    const req = url
+      ? { method: 'GET', url, headers: {} }
+      : { method: 'POST', headers: { 'content-type': 'application/json' }, body: { names } };
     const res = {
       setHeader() {},
       end(raw) { resolve({ status: this.statusCode, body: JSON.parse(raw) }); }
@@ -50,6 +52,23 @@ test('공용 기록을 재사용하고 서버 키로 확인한 결과에서 식�
   const again = await request(handler, ['가나', '다라', '마바']);
   assert.ok(again.body.results.every(result => result.cached));
   assert.equal(calls.length, 2);
+});
+
+test('전체 진행도와 후보 페이지는 공용 저장소를 읽으며 넥슨 API를 호출하지 않는다', async () => {
+  const seen = [];
+  const store = {
+    async overview(page) {
+      seen.push(page);
+      return { checked: 123, total: 124813584, names: page ? [{ name: '온솔', checkedAt: 456 }] : [] };
+    }
+  };
+  const handler = createHandler({ NICKNAME_NEXON_API_KEY: 'test-key' },
+    async () => { throw new Error('Unexpected Nexon lookup'); }, () => store);
+  assert.deepEqual((await request(handler, null, '/api/nickname-check')).body.names, []);
+  assert.deepEqual((await request(handler, null, '/api/nickname-check?page=2')).body.names, [{ name: '온솔', checkedAt: 456 }]);
+  assert.equal((await request(handler, null, '/api/nickname-check?page=0')).status, 400);
+  assert.equal((await request(handler, null, '/api/nickname-check?page=2&page=3')).status, 400);
+  assert.deepEqual(seen, [0, 2]);
 });
 
 test('한도에 걸린 후보는 미조회로 처리하지 않고 넥슨 재시도 대기시간을 전달한다', async () => {

@@ -6,9 +6,13 @@ const NexonApi = require('../nexon_api.js');
 test('every Hangul pair is addressable by page in code point order', () => {
   const range = core.combinations('', '', false);
   assert.equal(range.total, 124813584);
+  assert.equal(core.totalNames, range.total);
   assert.equal(range.pages, 1248136);
   assert.equal(range.page(1)[0], '가가');
   assert.deepEqual(range.page(112).slice(71, 73), ['가힣', '각가']);
+  assert.equal(core.nameIndex('가가'), 0);
+  assert.equal(core.nameIndex('각가'), 11172);
+  assert.equal(core.nameIndex('힣힣'), range.total - 1);
   assert.equal(range.page(range.pages).length, 84);
   assert.equal(range.page(range.pages).at(-1), '힣힣');
   assert.deepEqual(range.page(range.pages + 1), []);

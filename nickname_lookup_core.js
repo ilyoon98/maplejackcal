@@ -3,6 +3,7 @@
 
   const firstCode = 0xac00;
   const syllableCount = 0xd7a3 - firstCode + 1;
+  const totalNames = syllableCount ** 2;
   const syllable = /^[가-힣]$/u;
   const nickname = /^[가-힣]{2}$/u;
   const pageSize = 100;
@@ -19,6 +20,10 @@
 
   function normalize(value) {
     return value.trim().normalize('NFC');
+  }
+
+  function nameIndex(name) {
+    return (name.charCodeAt(0) - firstCode) * syllableCount + name.charCodeAt(1) - firstCode;
   }
 
   function parseNames(value) {
@@ -79,7 +84,7 @@
     }
   }
 
-  const core = { normalize, parseNames, randomNames, syllable, nickname, pageSize, batchSize, intervalMs, combinations, lookup };
+  const core = { normalize, parseNames, randomNames, syllable, nickname, totalNames, nameIndex, pageSize, batchSize, intervalMs, combinations, lookup };
   if (typeof module === 'object' && module.exports) module.exports = core;
   else root.NicknameLookup = core;
 })(globalThis);

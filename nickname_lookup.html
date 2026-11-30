@@ -29,6 +29,27 @@
         <p>한글 두 글자 닉네임을 100개씩 뽑고 넥슨에서 찾지 못한 후보를 확인하세요.</p>
       </header>
 
+      <section class="card nickname-card" aria-labelledby="nicknameArchiveTitle">
+        <h2 id="nicknameArchiveTitle">전체 닉네임 탐색 진행도</h2>
+        <p class="nickname-archive-count"><strong id="nicknameArchiveChecked">—</strong> <span id="nicknameArchiveTotal"></span></p>
+        <progress id="nicknameArchiveProgress" aria-label="전체 두 글자 닉네임 조회 진행률" hidden></progress>
+        <p class="ux-hint">공용 서버에서 확인한 두 글자 조합을 이름마다 한 번씩 셉니다.</p>
+        <p id="nicknameArchiveStatus" class="ux-hint" role="status"></p>
+        <button id="nicknameArchiveRefresh" class="ux-button" type="button">공용 기록 새로고침</button>
+
+        <details class="ux-details" id="nicknameArchive">
+          <summary>API에서 못 찾은 닉네임 보기</summary>
+          <p class="ux-hint">최근 30일 동안 API에서 찾지 못한 이름입니다. 실제 사용 가능 여부는 게임에서 확인하세요.</p>
+          <p id="nicknameArchiveListStatus" class="ux-hint" role="status" tabindex="-1"></p>
+          <ul id="nicknameArchiveNames" class="nickname-list nickname-archive-list" aria-label="공용 미조회 닉네임"></ul>
+          <div id="nicknameArchivePages" class="nickname-actions nickname-archive-pages" hidden>
+            <button id="nicknameArchivePrev" class="ux-button" type="button">이전 후보</button>
+            <button id="nicknameArchiveNext" class="ux-button" type="button">다음 후보</button>
+          </div>
+        </details>
+        <p class="ux-hint">Data based on NEXON Open API</p>
+      </section>
+
       <section class="card nickname-card" aria-labelledby="nicknameQueryTitle">
         <h2 id="nicknameQueryTitle">조회할 닉네임 고르기</h2>
         <form id="nicknameQuery" novalidate>
@@ -121,6 +142,7 @@
         <p>현대 한글 완성형 음절 가~힣 11,172개로 순서와 반복을 허용하면 124,813,584가지 조합이 나옵니다. 단독 자모와 공백은 제외합니다.</p>
         <p>랜덤 조회는 읽기 쉬운 한글 두 글자 이름을 한 번에 100개씩 중복 없이 만들고 API에서 찾지 못한 후보를 먼저 보여줍니다.</p>
         <p>공용 키가 연결된 경우 개인 키 없이 조회합니다. 같은 이름을 조회하면 공용 기록을 먼저 읽습니다. 캐릭터가 조회된 기록은 24시간, 조회되지 않은 기록은 15분 동안 재사용합니다.</p>
+        <p>전체 탐색 진행도는 공용 키로 확인한 이름 수를 중복 없이 보여줍니다. 공용 후보 목록에는 최근 30일 동안 찾지 못한 이름과 확인 시각을 표시합니다. 나중에 캐릭터가 조회된 이름은 목록에서 빠집니다.</p>
         <p>한국 메이플스토리 캐릭터 식별자(OCID)를 이름별로 조회합니다. 넥슨 API의 파라미터 오류와 대상 없음이 같은 코드로 돌아오므로, 그 응답은 ‘API에서 찾지 못함’으로 표시합니다. 휴면 캐릭터, 데이터 반영 지연, 금칙어도 게임에서 사용 가능 여부에 영향을 줍니다. 호출 제한이나 통신 오류가 나면 해당 이름부터 조회를 중단합니다.</p>
         <ul>
           <li><a href="https://www.unicode.org/faq/korean.html">유니코드 한글 음절 기준</a></li>

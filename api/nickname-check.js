@@ -1,8 +1,9 @@
 'use strict';
 
 const NexonApi = require('../nexon_api.js');
-const { batchSize, nickname, lookup } = require('../nickname_lookup_core.js');
+const { batchSize, nickname, lookup, totalNames } = require('../nickname_lookup_core.js');
 const { createNicknameStore } = require('../server/nickname-store.cjs');
+const { candidatePageSize } = require('../server/nickname-archive.cjs');
 
 async function readBody(req) {
   if (req.body !== undefined) return typeof req.body === 'string' ? JSON.parse(req.body) : req.body;
@@ -45,8 +46,22 @@ function createHandler(env = process.env, fetchImpl = fetch, makeStore = createN
       res.statusCode = status;
       res.end(JSON.stringify(body));
     }
+    if (req.method === 'GET') {
+      const query = new URL(req.url, 'http://localhost').searchParams;
+      const page = query.size ? Number(query.get('page')) : 0;
+      if (query.size > 1 || (query.size && (!Number.isSafeInteger(page) || page < 1 || page > Math.ceil(totalNames / candidatePageSize)))) {
+        return reply(400, { issue: 'invalid' });
+      }
+      try {
+        const key = env.NICKNAME_NEXON_API_KEY?.trim();
+        const store = key && makeStore(key, env);
+        return store ? reply(200, await store.overview(page)) : reply(503, { issue: 'sharedUnavailable' });
+      } catch {
+        return reply(503, { issue: 'sharedUnavailable' });
+      }
+    }
     if (req.method !== 'POST') {
-      res.setHeader('Allow', 'POST');
+      res.setHeader('Allow', 'GET, POST');
       return reply(405, { issue: 'method' });
     }
     if (req.headers['sec-fetch-site'] === 'cross-site') return reply(403, { issue: 'origin' });

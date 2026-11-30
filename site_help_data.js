@@ -957,6 +957,27 @@ window.SiteHelpData = {
   "nickname_lookup.html": {
     "tabs": [
       {
+        "label": "공용 기록",
+        "steps": [
+          {
+            "title": "전체 조회 진행도 보기",
+            "image": "capture-guide/nickname_lookup/archive-progress.png",
+            "text": "지금까지 공용 서버에서 확인한 닉네임 수를 보세요.",
+            "alt": "전체 두 글자 조합 중 공용 서버에서 확인한 이름 수",
+            "width": 617,
+            "height": 420
+          },
+          {
+            "title": "공용 후보 목록 펼치기",
+            "image": "capture-guide/nickname_lookup/archive-list.png",
+            "text": "API에서 못 찾은 닉네임 보기를 펼쳐 최근 후보와 확인 시각을 확인하세요.",
+            "alt": "API에서 못 찾은 예시 닉네임과 각각의 확인 시각",
+            "width": 617,
+            "height": 362
+          }
+        ]
+      },
+      {
         "label": "직접 입력",
         "steps": [
           {
@@ -981,7 +1002,7 @@ window.SiteHelpData = {
             "text": "닉네임 아래의 상태를 확인하세요.",
             "alt": "이미 사용 중과 API에서 찾지 못함으로 표시된 예시 닉네임",
             "width": 617,
-            "height": 174
+            "height": 173
           }
         ]
       },
@@ -1002,7 +1023,7 @@ window.SiteHelpData = {
             "text": "후보를 복사해 게임에서 확인하세요.",
             "alt": "서버 저장 건수와 API에서 찾지 못한 랜덤 후보 두 개",
             "width": 617,
-            "height": 749
+            "height": 747
           }
         ]
       },
@@ -1023,7 +1044,7 @@ window.SiteHelpData = {
             "text": "페이지를 고른 뒤 닉네임을 조회하세요.",
             "alt": "페이지 이동 기능과 닉네임 조회 버튼",
             "width": 626,
-            "height": 566
+            "height": 567
           },
           {
             "title": "게임에서 후보 확인하기",

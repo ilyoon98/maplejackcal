@@ -43,6 +43,11 @@
 .nickname-page .nickname-counts strong { font-size: 1.375rem; font-weight: 750; margin-inline-end: 4px; font-variant-numeric: tabular-nums; }
 .nickname-page #nicknameMissingCount { font-size: var(--ux-result-size); color: var(--ux-accent); }
 .nickname-page progress { width: min(100%, 40rem); margin: 8px 0 0; }
+.nickname-page .nickname-archive-count { margin: 0; color: var(--ux-muted); overflow-wrap: anywhere; }
+.nickname-page .nickname-archive-count strong { color: var(--ux-accent); font-size: var(--ux-result-size); font-weight: 750; }
+.nickname-page #nicknameArchiveRefresh, .nickname-page .nickname-archive-pages { margin-top: 8px; }
+.nickname-page .nickname-archive-list { grid-template-columns: repeat(auto-fill, minmax(min(100%, 9rem), 1fr)); }
+.nickname-page .nickname-archive-list time { color: var(--ux-muted); font-size: .8125rem; }
 .nickname-page .nickname-result-actions:has(> :not([hidden])) { margin: 12px 0 8px; }
 .nickname-page .nickname-list {
   display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 4.5rem), 1fr));
