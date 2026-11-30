@@ -95,7 +95,12 @@ async function main() {
     assert.equal(await goal('fragment-price').inputValue(), '');
     assert.equal(await goal('fragment-price').getAttribute('placeholder'), '기본 650');
     await read('arrival', '목표 금액을 입력하세요.');
+    assert.equal(await goal('balance').isVisible(), true);
+    assert.equal(await goal('diary-entry-title').textContent(), '수입과 지출 기록');
+    await goal('opening').locator('summary').press('Space');
     assert.equal(await goal('balance').isVisible(), false);
+    await goal('opening').locator('summary').press('Enter');
+    assert.equal(await goal('balance').isVisible(), true);
     await read('opening-balance', '0 메소');
     await read('boss-income', '0 메소');
     await read('weekly-hunt', '—');
@@ -244,7 +249,7 @@ async function main() {
     const save = page.getByRole('button', { name: '일지 남기기' });
     await save.click();
     await goal('diary-error').waitFor();
-    await goal('diary-income').fill('-1');
+    await goal('diary-income').fill('-1.5');
     await save.click();
     assert.equal(await goal('diary-income').getAttribute('aria-invalid'), 'true');
     await goal('diary-income').fill('50,000,000');
@@ -342,6 +347,32 @@ async function main() {
     await page.reload();
     assert.equal(await goal('diary-list').locator('li').count(), 1);
     await read('current-balance', '2500만 메소');
+
+    await goal('diary-income').fill('-50,000,000');
+    assert.equal(await goal('diary-income').getAttribute('aria-invalid'), 'false');
+    await read('diary-income-note', '-5000만 메소');
+    await save.press('Enter');
+    await latest.getByText('지출 5000만 메소').waitFor();
+    await read('current-balance', '-2500만 메소');
+    await read('remaining', '11억 2500만 메소');
+    await read('progress-text', '0%');
+    await read('days', '9');
+    await page.reload();
+    assert.equal(await goal('balance').isVisible(), true);
+    await latest.getByText('지출 5000만 메소').waitFor();
+    await read('current-balance', '-2500만 메소');
+    await edit.press('Enter');
+    assert.equal(await goal('diary-income').inputValue(), '-50000000');
+    await goal('diary-income').fill('−10000000');
+    await editSave.press('Enter');
+    await latest.getByText('지출 1000만 메소').waitFor();
+    await read('current-balance', '1500만 메소');
+    await remove.press('Enter');
+    await confirm.getByText(/지출 1000만 메소만큼 합계가 늘어납니다/).waitFor();
+    await confirm.getByRole('button', { name: '기록 삭제' }).press('Enter');
+    await latest.getByText('기존 메모').waitFor();
+    await read('current-balance', '2500만 메소');
+    await read('days', '8');
 
     for (const width of [1280, 390, 320]) {
       await page.setViewportSize({ width, height: 900 });

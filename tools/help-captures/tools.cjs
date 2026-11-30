@@ -191,10 +191,8 @@ const recipes = {
       await fill(page, [['#goal-sessions', '1.5'], ['#goal-hunt-days', '3'], ['#goal-drop', '200'], ['#goal-meso', '100']]);
       await shot('schedule', ['.goal-schedule']);
       await shot('result', ['.goal-arrival', '.goal-summary'], { crop: ['#goal-result-title', '.goal-method summary'] });
-      await page.locator('#goal-opening summary').click();
       await shot('opening', ['#goal-opening summary', '.field:has(#goal-balance)']);
-      await page.locator('#goal-opening summary').click();
-      await fill(page, [['#goal-diary-income', '95000000'], ['#goal-diary-sessions', '1.5']]);
+      await fill(page, [['#goal-diary-income', '-50000000']]);
       await page.locator('#goal-diary-save').click();
       await page.getByRole('button', { name: '알림 닫기' }).click();
       await shot('diary', ['#goal-diary-save', '.goal-diary-entry-actions'], { crop: ['#goal-diary-list li'] });

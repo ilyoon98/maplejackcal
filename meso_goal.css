@@ -67,7 +67,17 @@
 .meso-goal .goal-method h3 { margin-top: 12px; color: var(--ux-text); font-size: 1rem; }
 .meso-goal .goal-method ul { margin: 0; padding-inline-start: 20px; color: var(--ux-muted); font-size: .8125rem; }
 .meso-goal .goal-method li + li { margin-top: 8px; }
-.meso-goal .goal-opening { padding-top: 0; overflow-wrap: anywhere; }
+.meso-goal .goal-opening {
+  margin: 16px 0 20px;
+  padding: 0 12px;
+  border: 1px solid var(--ux-line);
+  border-radius: var(--ui-control-radius);
+  background: var(--bg);
+  overflow-wrap: anywhere;
+}
+.meso-goal .goal-opening[open] { padding-bottom: 12px; }
+.meso-goal .goal-opening > summary { font-size: 1rem; }
+.meso-goal .goal-opening[open] > summary { margin-bottom: 4px; }
 .meso-goal .goal-opening summary strong { margin-inline-start: 8px; }
 .meso-goal .goal-opening .field { max-width: 320px; }
 .meso-goal #goal-balance-storage-error, .meso-goal #goal-diary-mode { margin-block: 8px; }

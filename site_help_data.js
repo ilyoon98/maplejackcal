@@ -1325,14 +1325,14 @@ window.SiteHelpData = {
         "image": "capture-guide/meso_goal/opening.png",
         "text": "시작 금액을 입력하세요.",
         "alt": "메소 일지 안의 시작 보유 메소를 열고 4억 메소를 입력한 화면",
-        "width": 659,
-        "height": 266
+        "width": 620,
+        "height": 212
       },
       {
-        "title": "실제 수익 기록하기",
+        "title": "수입과 지출 기록하기",
         "image": "capture-guide/meso_goal/diary.png",
-        "text": "기록을 수정하거나 삭제해요.",
-        "alt": "일지 남기기 버튼과 저장된 기록의 수정 및 삭제 버튼",
+        "text": "지출은 음수로 입력하세요.",
+        "alt": "일지에 저장된 지출 5000만 메소와 기록 수정 및 삭제 버튼",
         "width": 659,
         "height": 237
       }

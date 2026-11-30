@@ -152,21 +152,22 @@
       <section class="card goal-diary" aria-labelledby="goal-diary-title">
         <h2 id="goal-diary-title" tabindex="-1">메소 일지</h2>
         <p class="ux-hint">일지는 이 브라우저에 저장됩니다.</p>
-        <details id="goal-opening" class="ux-details goal-opening">
+        <details id="goal-opening" class="ux-details goal-opening" open>
           <summary>시작 보유 메소 <strong id="goal-opening-balance">0 메소</strong></summary>
           <div class="field">
-            <label for="goal-balance">시작 보유 메소 (억 메소)</label>
+            <label for="goal-balance">금액 (억 메소)</label>
             <input id="goal-balance" type="text" inputmode="decimal" maxlength="24" placeholder="기본 0" aria-describedby="goal-balance-note">
             <small id="goal-balance-note" class="ux-hint" hidden></small>
           </div>
           <p id="goal-balance-storage-error" class="ux-hint goal-error" role="status" hidden>저장 실패. 이 브라우저에서 입력값을 저장할 수 없습니다.</p>
         </details>
-        <form id="goal-diary-form" novalidate>
+        <h3 id="goal-diary-entry-title">수입과 지출 기록</h3>
+        <form id="goal-diary-form" aria-labelledby="goal-diary-entry-title" novalidate>
           <p id="goal-diary-mode" class="ux-hint" role="status" hidden></p>
           <div class="goal-fields">
             <div class="field">
-              <label for="goal-diary-income">실제로 번 메소 (선택)</label>
-              <input id="goal-diary-income" type="text" inputmode="numeric" maxlength="24" placeholder="예시 150,000,000" aria-describedby="goal-diary-income-note">
+              <label for="goal-diary-income">수입 또는 지출 (메소, 선택)</label>
+              <input id="goal-diary-income" type="text" inputmode="text" spellcheck="false" maxlength="24" placeholder="예시 -50,000,000" aria-describedby="goal-diary-income-note">
               <small class="ux-hint" id="goal-diary-income-note" hidden></small>
             </div>
             <div class="field">
@@ -193,7 +194,7 @@
     <section data-ux-help="메소 목표 일지 사용법">
       <p>목표 금액을 억 단위로 적고 하루 소재 횟수와 주간 사냥 일수를 입력하세요. 추천 프리셋을 불러오거나 버프 전 아획과 메획을 직접 적을 수 있습니다.</p>
       <p>같은 브라우저의 보스 수익 정산에 주간 보스를 저장하면 이 화면에서 자동으로 반영됩니다. 조각 판매가를 비워 두면 개당 650만 메소로 계산합니다.</p>
-      <p>일지의 시작 보유 메소에 기록한 실제 수익을 더해 지금까지 모은 메소를 계산합니다. 기록을 수정하거나 삭제하면 합계와 예상 달성일도 바뀝니다. 조회 데이터는 <a href="https://openapi.nexon.com/game/maplestory/">넥슨 Open API</a>에서 가져옵니다.</p>
+      <p>시작 보유 메소에 일지의 수입을 더하고 지출을 빼서 모은 메소를 계산합니다. 지출은 금액 앞에 마이너스(-)를 붙여 입력하세요. 조회 데이터는 <a href="https://openapi.nexon.com/game/maplestory/">넥슨 Open API</a>에서 가져옵니다.</p>
     </section>
   </div>
 </body>

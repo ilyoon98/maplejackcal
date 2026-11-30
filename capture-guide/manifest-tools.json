@@ -606,8 +606,8 @@
       "#goal-opening summary",
       ".field:has(#goal-balance)"
     ],
-    "width": 659,
-    "height": 266,
+    "width": 620,
+    "height": 212,
     "viewport": {
       "width": 500,
       "height": 900

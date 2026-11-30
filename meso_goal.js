@@ -15,8 +15,11 @@
   const eok = 100_000_000n;
   const maxMeso = BigInt(Number.MAX_SAFE_INTEGER);
   const amountUnits = { amount: '억', balance: '억', 'fragment-price': '만' };
-  const money = value => value === null ? '—'
-    : MoneyInput.koreanAmount(typeof value === 'bigint' ? value : BigInt(Math.round(value)));
+  function money(value) {
+    if (value === null) return '—';
+    const rounded = typeof value === 'bigint' ? value : BigInt(Math.round(value));
+    return rounded < 0n ? '-' + MoneyInput.koreanAmount(-rounded) : MoneyInput.koreanAmount(rounded);
+  }
 
   const planFields = ['amount', 'balance', 'sessions', 'hunt-days', 'character', 'drop', 'meso', 'fragment-price'];
   const buffNames = Object.keys(HuntingIncome.buffs);
@@ -64,7 +67,9 @@
     const raw = input.disabled ? '' : input.value.trim();
     const unit = amountUnits[name];
     const decimalPlaces = unit === '억' ? 8 : unit === '만' ? 4 : 0;
-    const value = parseMeso(raw, decimalPlaces);
+    const sign = name === 'diary-income' ? /^[+\-−]/.exec(raw)?.[0] : undefined;
+    const magnitude = parseMeso(sign ? raw.slice(1) : raw, decimalPlaces);
+    const value = magnitude !== null && sign && sign !== '+' ? -magnitude : magnitude;
     const valid = value !== null && (name !== 'amount' || value > 0n);
     const invalid = raw !== '' && !valid;
     input.setAttribute('aria-invalid', String(invalid));
@@ -73,8 +78,8 @@
       const range = name === 'amount' ? '0보다 큰' : '0 이상인';
       note = unit
         ? '입력 오류. ' + range + ' ' + unit + ' 단위 금액을 소수 ' + decimalPlaces + '자리까지 입력하세요. 최대 ' + money(maxMeso) + '입니다.'
-        : '입력 오류. 0 이상 ' + money(maxMeso) + ' 이하의 정수를 입력하세요.';
-    } else if (raw && name !== 'fragment-price') {
+        : '입력 오류. 수입과 지출은 각각 ' + money(maxMeso) + ' 이하의 정수로 입력하세요.';
+    } else if (raw && (name === 'amount' || name === 'diary-income')) {
       note = money(value);
     }
     setNote(name + '-note', note, invalid);
@@ -140,8 +145,8 @@
     const daily = sessions === 0 ? 0 : sessions === null || !hunt ? null : hunt.sessionMeso * sessions;
     const weeklyHunt = huntDays === null ? null : huntDays === 0 ? 0 : daily === null ? null : daily * huntDays;
     const weeklyTotal = weeklyHunt === null ? null : weeklyHunt + bosses.meso;
-    const remaining = target === null || balance === null ? null : balance >= target ? 0 : Number(target - balance);
-    const days = daysToGoal(remaining, daily, huntDays, weeklyTotal);
+    const remaining = target === null || balance === null ? null : balance >= target ? 0n : target - balance;
+    const days = daysToGoal(remaining === null ? null : Number(remaining), daily, huntDays, weeklyTotal);
 
     field('weekly-hunt').textContent = money(weeklyHunt);
     field('weekly-total').textContent = money(weeklyTotal);
@@ -157,7 +162,7 @@
     field('remaining').textContent = money(remaining);
     field('progress-group').hidden = remaining === null;
     if (remaining !== null) {
-      const progress = Number(1000n * (target - BigInt(remaining)) / target) / 10;
+      const progress = balance <= 0n ? 0 : Number(1000n * (target - remaining) / target) / 10;
       field('progress').value = progress;
       field('progress-text').textContent = number.format(progress) + '%';
     }
@@ -290,7 +295,7 @@
     if (typeof entry?.text !== 'string' || !Number.isFinite(entry.at) || Math.abs(entry.at) > 8.64e15) return null;
     return {
       key, at: entry.at, text: entry.text,
-      meso: Number.isSafeInteger(entry.meso) && entry.meso >= 0 ? entry.meso : null,
+      meso: Number.isSafeInteger(entry.meso) ? entry.meso : null,
       sessions: Number.isFinite(entry.sessions) && entry.sessions >= 0 ? entry.sessions : null
     };
   }
@@ -331,7 +336,7 @@
       date.textContent = dateFormat.format(entry.at);
       content.append(date);
       const values = [
-        entry.meso === null ? '' : '실제 수익 ' + money(entry.meso),
+        entry.meso === null ? '' : entry.meso < 0 ? '지출 ' + money(-entry.meso) : '실제 수익 ' + money(entry.meso),
         entry.sessions === null ? '' : '소재 ' + number.format(entry.sessions) + '회'
       ].filter(Boolean);
       if (values.length) {
@@ -403,9 +408,9 @@
   });
 
   async function deleteDiaryEntry(entry) {
-    const record = dateFormat.format(entry.at) + ' 기록';
-    const message = entry.meso === null ? record + '을 지웁니다.'
-      : record + '에 저장한 ' + money(entry.meso) + '를 모은 메소에서 뺍니다.';
+    let message = dateFormat.format(entry.at) + ' 기록을 삭제합니다.';
+    if (entry.meso > 0) message += ' 수입 ' + money(entry.meso) + '만큼 합계가 줄어듭니다.';
+    if (entry.meso < 0) message += ' 지출 ' + money(-entry.meso) + '만큼 합계가 늘어납니다.';
     if (!await SiteUX.confirm('일지 기록을 삭제할까요?', message, '기록 삭제')) return;
     if (!isCurrentDiaryEntry(entry)) {
       refreshDiary();
@@ -438,7 +443,7 @@
     }
     const text = field('diary-memo').value.trim();
     if (!text && meso === null && sessions === null) {
-      setNote('diary-error', '입력 오류. 실제 수익, 소재 횟수, 메모 중 하나를 적어주세요.', true);
+      setNote('diary-error', '입력 오류. 메소 금액, 소재 횟수, 메모 중 하나를 적어주세요.', true);
       field('diary-income').focus();
       return;
     }
@@ -459,6 +464,7 @@
     if (entry) focusDiaryEntry(key);
     SiteUX.toast(field('toast'), entry ? '일지 기록을 수정했습니다.'
       : meso === null ? '일지를 이 브라우저에 저장했습니다.'
+      : meso < 0n ? '일지를 저장하고 지출 ' + money(-meso) + '를 모은 메소에서 뺐습니다.'
       : '일지를 저장하고 실제 수익 ' + money(meso) + '를 보유 메소에 더했습니다.');
   });
 
