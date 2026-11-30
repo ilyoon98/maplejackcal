@@ -26,6 +26,10 @@
     return (name.charCodeAt(0) - firstCode) * syllableCount + name.charCodeAt(1) - firstCode;
   }
 
+  function nameAt(index) {
+    return String.fromCharCode(firstCode + Math.floor(index / syllableCount), firstCode + index % syllableCount);
+  }
+
   function parseNames(value) {
     const tokens = normalize(value).split(/[\s,，]+/u).filter(Boolean);
     const names = [...new Set(tokens)];
@@ -84,7 +88,7 @@
     }
   }
 
-  const core = { normalize, parseNames, randomNames, syllable, nickname, totalNames, nameIndex, pageSize, batchSize, intervalMs, combinations, lookup };
+  const core = { normalize, parseNames, randomNames, syllable, nickname, totalNames, nameIndex, nameAt, pageSize, batchSize, intervalMs, combinations, lookup };
   if (typeof module === 'object' && module.exports) module.exports = core;
   else root.NicknameLookup = core;
 })(globalThis);

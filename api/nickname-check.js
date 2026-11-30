@@ -1,7 +1,7 @@
 'use strict';
 
 const NexonApi = require('../nexon_api.js');
-const { batchSize, nickname, lookup, totalNames } = require('../nickname_lookup_core.js');
+const { batchSize, nickname, lookup, totalNames, pageSize } = require('../nickname_lookup_core.js');
 const { createNicknameStore } = require('../server/nickname-store.cjs');
 const { candidatePageSize } = require('../server/nickname-archive.cjs');
 
@@ -11,10 +11,12 @@ async function readBody(req) {
   let raw = '';
   for await (const chunk of req) {
     raw += chunk;
-    if (Buffer.byteLength(raw) > 1024) throw new SyntaxError('Body too large');
+    if (Buffer.byteLength(raw) > 4096) throw new SyntaxError('Body too large');
   }
   return JSON.parse(raw);
 }
+
+const validName = name => typeof name === 'string' && name.length === 2 && nickname.test(name);
 
 async function check(api, names) {
   const get = api.get.bind(api);
@@ -68,25 +70,39 @@ function createHandler(env = process.env, fetchImpl = fetch, makeStore = createN
     if (req.headers['content-type']?.split(';')[0].trim().toLowerCase() !== 'application/json') {
       return reply(415, { issue: 'contentType' });
     }
-    let names;
+    let body;
     try {
-      ({ names } = (await readBody(req)) ?? {});
+      body = (await readBody(req)) ?? {};
     } catch {
       return reply(400, { issue: 'invalid' });
     }
-    if (!Array.isArray(names) || names.length < 1 || names.length > batchSize ||
-        !names.every(name => typeof name === 'string' && name.length === 2 && nickname.test(name)) ||
+    const { action, names, token = '' } = body;
+    const apiKey = env.NICKNAME_NEXON_API_KEY?.trim();
+    if (action === 'random') {
+      const { excluded = [] } = body;
+      if (!Array.isArray(excluded) || excluded.length > 2 * pageSize || !excluded.every(validName)) {
+        return reply(400, { issue: 'invalid' });
+      }
+      try {
+        const store = apiKey && makeStore(apiKey, env);
+        if (!store) return reply(503, { issue: 'sharedUnavailable' });
+        return reply(200, await store.randomBatch(excluded));
+      } catch {
+        return reply(503, { issue: 'sharedUnavailable' });
+      }
+    }
+    if (action !== undefined || !Array.isArray(names) || names.length < 1 || names.length > batchSize ||
+        !names.every(validName) || (token !== '' && (typeof token !== 'string' || !/^[a-f0-9-]{36}$/.test(token))) ||
         new Set(names).size !== names.length) {
       return reply(400, { issue: 'invalid' });
     }
 
-    const apiKey = env.NICKNAME_NEXON_API_KEY?.trim();
     let store, reservation;
     const startedAt = Date.now();
     try {
       store = apiKey && makeStore(apiKey, env);
       if (!store) return reply(503, { issue: 'sharedUnavailable' });
-      reservation = await store.reserve(names);
+      reservation = await store.reserve(names, token);
     } catch {
       return reply(503, { issue: 'sharedUnavailable' });
     }

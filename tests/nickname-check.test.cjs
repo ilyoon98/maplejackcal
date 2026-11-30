@@ -4,11 +4,11 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const { createHandler } = require('../api/nickname-check.js');
 
-function request(handler, names, url) {
+function request(handler, names, url, body = { names }) {
   return new Promise((resolve, reject) => {
     const req = url
       ? { method: 'GET', url, headers: {} }
-      : { method: 'POST', headers: { 'content-type': 'application/json' }, body: { names } };
+      : { method: 'POST', headers: { 'content-type': 'application/json' }, body };
     const res = {
       setHeader() {},
       end(raw) { resolve({ status: this.statusCode, body: JSON.parse(raw) }); }
@@ -52,6 +52,27 @@ test('공용 기록을 재사용하고 서버 키로 확인한 결과에서 식�
   const again = await request(handler, ['가나', '다라', '마바']);
   assert.ok(again.body.results.every(result => result.cached));
   assert.equal(calls.length, 2);
+});
+
+test('랜덤 예약은 전달받은 제외 목록만 받고 예약 토큰을 후속 조회에 전달한다', async () => {
+  const token = '00000000-0000-4000-8000-000000000001';
+  const store = {
+    async randomBatch(excluded) {
+      assert.deepEqual(excluded, ['다라']);
+      return { names: ['가나'], token };
+    },
+    async reserve(names, claimed) {
+      assert.equal(claimed, token);
+      return { names: [], cached: [{ name: names[0], state: 'found' }] };
+    }
+  };
+  const handler = createHandler({ NICKNAME_NEXON_API_KEY: 'test-key' },
+    async () => { throw new Error('Unexpected Nexon lookup'); }, () => store);
+  const allocated = await request(handler, null, null, { action: 'random', excluded: ['다라'] });
+  assert.deepEqual(allocated.body, { names: ['가나'], token });
+  assert.equal((await request(handler, null, null, { action: 'random', excluded: ['bad'] })).status, 400);
+  assert.equal((await request(handler, ['가나'], null, { names: ['가나'], token: 'bad' })).status, 400);
+  assert.equal((await request(handler, ['가나'], null, { names: ['가나'], token })).body.results[0].state, 'found');
 });
 
 test('전체 진행도와 후보 페이지는 공용 저장소를 읽으며 넥슨 API를 호출하지 않는다', async () => {

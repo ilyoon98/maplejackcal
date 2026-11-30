@@ -965,15 +965,15 @@ window.SiteHelpData = {
             "text": "공용 조회 건수를 보세요.",
             "alt": "전체 두 글자 조합 중 공용 서버에서 확인한 이름 수",
             "width": 617,
-            "height": 420
+            "height": 317
           },
           {
-            "title": "공용 후보 목록 펼치기",
+            "title": "공용 후보 보기",
             "image": "capture-guide/nickname_lookup/archive-list.png",
-            "text": "후보 목록을 펼쳐 보세요.",
+            "text": "공용 후보 탭을 누르세요.",
             "alt": "API에서 못 찾은 예시 닉네임과 각각의 확인 시각",
             "width": 617,
-            "height": 362
+            "height": 447
           }
         ]
       },
@@ -992,17 +992,17 @@ window.SiteHelpData = {
             "title": "닉네임 조회하기",
             "image": "capture-guide/nickname_lookup/direct-lookup.png",
             "text": "입력한 닉네임을 조회하세요.",
-            "alt": "공용 서버 조회 안내와 입력한 닉네임 조회 버튼",
-            "width": 617,
-            "height": 141
+            "alt": "입력한 닉네임 조회 버튼",
+            "width": 530,
+            "height": 98
           },
           {
             "title": "닉네임 상태 확인하기",
             "image": "capture-guide/nickname_lookup/direct-result.png",
             "text": "닉네임 아래의 상태를 확인하세요.",
-            "alt": "이미 사용 중과 API에서 찾지 못함으로 표시된 예시 닉네임",
-            "width": 617,
-            "height": 173
+            "alt": "사용 중과 닉네임 없음으로 표시된 예시 닉네임",
+            "width": 318,
+            "height": 132
           }
         ]
       },
@@ -1014,21 +1014,21 @@ window.SiteHelpData = {
             "image": "capture-guide/nickname_lookup/random-lookup.png",
             "text": "랜덤 100개 만들고 조회를 누르세요.",
             "alt": "입력한 닉네임 조회 옆의 랜덤 100개 만들고 조회 버튼",
-            "width": 617,
-            "height": 141
+            "width": 530,
+            "height": 98
           },
           {
             "title": "찾은 후보 확인하기",
             "image": "capture-guide/nickname_lookup/random-result.png",
             "text": "후보를 복사해 게임에서 확인하세요.",
-            "alt": "서버 저장 건수와 API에서 찾지 못한 랜덤 후보 두 개",
+            "alt": "닉네임 없음으로 표시된 랜덤 후보 두 개",
             "width": 617,
-            "height": 747
+            "height": 527
           }
         ]
       },
       {
-        "label": "글자 조건으로 찾기",
+        "label": "글자 조건",
         "steps": [
           {
             "title": "첫 글자와 끝 글자 고르기",
@@ -1036,23 +1036,23 @@ window.SiteHelpData = {
             "text": "글자를 비우면 모든 음절을 조합합니다.",
             "alt": "첫 글자와 끝 글자 입력칸과 받침 조건",
             "width": 617,
-            "height": 294
+            "height": 263
           },
           {
-            "title": "페이지 고르고 조회하기",
+            "title": "후보 고르고 조회하기",
             "image": "capture-guide/nickname_lookup/range-lookup.png",
-            "text": "페이지를 고른 뒤 닉네임을 조회하세요.",
-            "alt": "페이지 이동 기능과 닉네임 조회 버튼",
+            "text": "후보를 고른 뒤 조회하세요.",
+            "alt": "이전 후보, 다음 후보와 이 후보 조회 버튼",
             "width": 626,
-            "height": 567
+            "height": 245
           },
           {
             "title": "게임에서 후보 확인하기",
             "image": "capture-guide/nickname_lookup/range-result.png",
             "text": "후보를 복사해 게임에서 확인하세요.",
-            "alt": "조합 탐색에서 조회한 예시 닉네임의 결과",
-            "width": 447,
-            "height": 414
+            "alt": "글자 조건으로 조회한 닉네임 결과",
+            "width": 617,
+            "height": 329
           }
         ]
       }

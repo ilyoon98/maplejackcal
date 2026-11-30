@@ -1,6 +1,7 @@
 // Reproducible help illustrations. Every account, character and price is fictional.
 const { run } = require('../help-capture-lib.cjs');
 const scouter = require('../../scouter_data.js');
+const nickname = require('../../nickname_lookup_core.js');
 
 async function seed(page, values) {
   await page.addInitScript(values => {
@@ -30,37 +31,43 @@ const recipes = {
     async capture(page, shot) {
       await page.setViewportSize({ width: 472, height: 1000 });
       await page.getByText('246', { exact: true }).waitFor();
-      await shot('archive-progress', ['.nickname-archive-count'], { crop: ['#nicknameArchiveTitle', '#nicknameArchive > summary'] });
-      await page.locator('#nicknameArchive > summary').click();
+      await shot('archive-progress', ['.nickname-archive-count'], { crop: ['#nicknameArchiveTitle', '#nicknameArchiveTab'] });
+      await page.locator('#nicknameArchiveTab').click();
       await page.locator('#nicknameArchiveNames li').first().waitFor();
-      await shot('archive-list', ['#nicknameArchive > summary', '#nicknameArchiveNames'], { crop: ['#nicknameArchiveListStatus'] });
-      await page.locator('#nicknameArchive > summary').click();
+      await shot('archive-list', ['#nicknameArchiveTab', '#nicknameArchiveNames'], { crop: ['#nicknameArchiveListStatus'] });
+      await page.locator('#nicknameSearchTab').click();
       await page.locator('#nicknameNames').fill('예시, 가루');
       await shot('direct', ['#nicknameNames'], { crop: ['label[for="nicknameNames"]'] });
-      await shot('direct-lookup', ['#nicknameSubmit'], { crop: ['.nickname-key'] });
+      await shot('direct-lookup', ['#nicknameSubmit'], { crop: ['#nicknameRandom'] });
       await page.locator('#nicknameSubmit').click();
       await page.waitForFunction(() => document.querySelector('#nicknameStatus').textContent.includes('조회 완료'));
       await shot('direct-result', ['#nicknameRows li[data-state="found"]', '#nicknameRows li[data-state="missing"]']);
-      await page.getByRole('radio', { name: '글자 조건으로 찾기' }).check();
+      await page.getByRole('radio', { name: '글자 조건' }).check();
       await page.locator('#nicknameFirst').fill('가');
       await shot('range', ['.nickname-filters'], { crop: ['#nicknameRangeHint'] });
       await shot('range-lookup', ['#nicknamePagination', '#nicknameSubmit'], { crop: ['#nicknameRangeSummary'], order: true });
       await page.locator('#nicknameLast').fill('루');
       await page.locator('#nicknameSubmit').click();
       await page.waitForFunction(() => document.querySelector('#nicknameStatus').textContent.includes('조회 완료'));
-      await shot('range-result', ['#nicknameRows li', '#nicknameCopy'], { crop: ['#nicknameResultScope'] });
+      await shot('range-result', ['#nicknameRows li', '#nicknameCopy'], { crop: ['#nicknameResultTitle'] });
       await page.getByRole('radio', { name: '직접 입력' }).check();
       let randomRequests = 0;
-      await page.route('**/api/nickname-check', route => route.fulfill({ json: {
-        ...(route.request().method() === 'GET'
-          ? { checked: 346, total: 124813584 }
-          : { results: route.request().postDataJSON().names.map(name => ({ name, state: ++randomRequests <= 98 ? 'found' : 'missing', saved: true })) })
-      } }));
-      await shot('random-lookup', ['#nicknameRandom'], { crop: ['#nicknameSubmit', '.nickname-key'] });
+      await page.route('**/api/nickname-check', route => {
+        if (route.request().method() === 'GET') return route.fulfill({ json: { checked: 346, total: 124813584 } });
+        const body = route.request().postDataJSON();
+        if (body.action === 'random') {
+          const names = Array.from({ length: 100 }, (_, index) => nickname.nameAt(10000 + index));
+          return route.fulfill({ json: { names, token: '00000000-0000-4000-8000-000000000001', expiresAt: Date.parse('2026-11-29T03:03:00Z') } });
+        }
+        return route.fulfill({ json: {
+          results: body.names.map(name => ({ name, state: ++randomRequests <= 98 ? 'found' : 'missing', saved: true }))
+        } });
+      });
+      await shot('random-lookup', ['#nicknameRandom'], { crop: ['#nicknameSubmit'] });
       await page.locator('#nicknameRandom').click();
       await page.waitForFunction(() => document.querySelector('#nicknameStatus').textContent.includes('조회 완료'));
       await page.locator('#nicknameResultFilter').selectOption('missing');
-      await shot('random-result', ['#nicknameRows', '#nicknameCopy'], { crop: ['#nicknameCounts', '#nicknameServerSummary'] });
+      await shot('random-result', ['#nicknameRows', '#nicknameCopy'], { crop: ['#nicknameCounts'] });
     }
   },
   'boss_income_calc.html': {

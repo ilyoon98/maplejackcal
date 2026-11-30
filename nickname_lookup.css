@@ -24,10 +24,10 @@
 .nickname-page textarea:focus-visible { outline: 3px solid var(--ux-focus); outline-offset: 3px; }
 .nickname-page .nickname-filters { display: flex; align-items: end; flex-wrap: wrap; gap: 12px; }
 .nickname-page .nickname-filters .nickname-field { width: 9rem; max-width: 100%; }
-.nickname-page .nickname-key { margin: 16px 0 8px; font-size: .8125rem; color: var(--ux-muted); }
+.nickname-page #nicknameQuery > .nickname-actions { margin-top: 16px; }
+.nickname-page #nicknameKeyLink:not([hidden]) { display: inline-block; margin-top: 8px; }
 .nickname-page button.primary { width: auto; margin: 0; padding: 8px 16px; }
 .nickname-page .nickname-pagination, .nickname-page .nickname-result-actions { align-items: end; }
-.nickname-page #nicknamePageNumber { width: 9rem; }
 .nickname-page #nicknameRangeSummary { margin: 12px 0 8px; overflow-wrap: anywhere; }
 .nickname-page .nickname-error { color: var(--ux-error); margin: 4px 0 0; font-size: .8125rem; overflow-wrap: anywhere; }
 .nickname-page .nickname-status { margin: 12px 0 0; }
@@ -45,7 +45,9 @@
 .nickname-page progress { width: min(100%, 40rem); margin: 8px 0 0; }
 .nickname-page .nickname-archive-count { margin: 0; color: var(--ux-muted); overflow-wrap: anywhere; }
 .nickname-page .nickname-archive-count strong { color: var(--ux-accent); font-size: var(--ux-result-size); font-weight: 750; }
-.nickname-page #nicknameArchiveRefresh, .nickname-page .nickname-archive-pages { margin-top: 8px; }
+.nickname-page .nickname-archive-pages { margin-top: 8px; }
+.nickname-page .nickname-tabs { margin: 0 0 12px; }
+.nickname-page .nickname-tabs [aria-selected="true"] { background: var(--ux-selected); border-color: var(--ux-accent); }
 .nickname-page .nickname-archive-list { grid-template-columns: repeat(auto-fill, minmax(min(100%, 9rem), 1fr)); }
 .nickname-page .nickname-archive-list time { color: var(--ux-muted); font-size: .8125rem; }
 .nickname-page .nickname-result-actions:has(> :not([hidden])) { margin: 12px 0 8px; }
@@ -53,7 +55,7 @@
   display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 4.5rem), 1fr));
   gap: 8px; padding: 0; margin: 8px 0 0; list-style: none;
 }
-.nickname-page .nickname-result-list { grid-template-columns: repeat(auto-fill, minmax(min(100%, 10rem), 1fr)); margin-top: 12px; }
+.nickname-page .nickname-result-list { grid-template-columns: repeat(10, minmax(0, 1fr)); grid-auto-rows: 1fr; margin-top: 12px; }
 .nickname-page .nickname-card #nicknameNotice { margin-top: 12px; }
 .nickname-page .nickname-list li {
   display: grid; gap: 4px; justify-items: center; text-align: center; padding: 8px;
@@ -62,16 +64,23 @@
 .nickname-page .nickname-list li[data-state="missing"] { background: #20344e; }
 .nickname-page .nickname-list li[data-state="found"] { background: #2d271b; }
 .nickname-page .nickname-state { color: var(--ux-muted); font-size: .9375rem; font-weight: 750; }
-.nickname-page .nickname-server-state { color: var(--ux-muted); font-size: .8125rem; }
-.nickname-page .nickname-server-state[data-storage="failed"] { color: var(--ux-warning); }
+.nickname-page .nickname-result-list li { min-height: 62px; align-content: center; }
+.nickname-page .nickname-result-list .nickname-state { font-size: .8125rem; overflow-wrap: anywhere; }
 .nickname-page [data-state="missing"] .nickname-state { color: #b9d4fd; }
 .nickname-page [data-state="found"] .nickname-state { color: var(--ux-warning); }
 .nickname-page .nickname-result.is-single:not([hidden]) { display: flex; flex-direction: column; align-items: start; }
 .nickname-page .is-single .nickname-result-list { order: -1; grid-template-columns: 1fr; width: min(100%, 16rem); margin: 0 0 8px; }
 .nickname-page .is-single .nickname-result-list li { padding: 12px; }
 .nickname-page .is-single .nickname-result-list strong { font-size: var(--ux-result-size); line-height: 1.35; }
-.nickname-page .is-single .nickname-state { font-size: 1.125rem; }
+.nickname-page .is-single .nickname-result-list .nickname-state { font-size: 1.125rem; }
+@media (max-width: 1050px) {
+  .nickname-page .nickname-result-list { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+}
 @media (max-width: 600px) {
   .nickname-page textarea { font-size: 1rem; }
   .nickname-page #nicknameMissingCount { font-size: 1.625rem; }
+  .nickname-page .nickname-result-list { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}
+@media (max-width: 360px) {
+  .nickname-page .nickname-result-list { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
