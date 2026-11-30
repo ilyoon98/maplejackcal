@@ -30,8 +30,8 @@
           {
             "title": "랜덤 후보 조회하기",
             "image": "capture-guide/nickname_lookup/random-lookup.png",
-            "text": "랜덤 10개 만들고 조회를 누르세요.",
-            "alt": "닉네임 조회 옆의 랜덤 10개 만들고 조회 버튼"
+            "text": "랜덤 100개 만들고 조회를 누르세요.",
+            "alt": "닉네임 조회 옆의 랜덤 100개 만들고 조회 버튼"
           },
           {
             "title": "찾은 후보 확인하기",

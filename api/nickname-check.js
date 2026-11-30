@@ -1,0 +1,100 @@
+'use strict';
+
+const NexonApi = require('../nexon_api.js');
+const { batchSize, nickname, lookup } = require('../nickname_lookup_core.js');
+const { createNicknameStore } = require('../server/nickname-store.cjs');
+
+async function readBody(req) {
+  if (req.body !== undefined) return typeof req.body === 'string' ? JSON.parse(req.body) : req.body;
+  req.setEncoding('utf8');
+  let raw = '';
+  for await (const chunk of req) {
+    raw += chunk;
+    if (Buffer.byteLength(raw) > 1024) throw new SyntaxError('Body too large');
+  }
+  return JSON.parse(raw);
+}
+
+async function check(api, names) {
+  const get = api.get.bind(api);
+  const attempts = await Promise.allSettled(names.map(name => lookup(get, name, AbortSignal.timeout(5000))));
+  let issue = null;
+  let ratePauseMs = 0;
+  const results = attempts.map((attempt, index) => {
+    const name = names[index];
+    if (attempt.status === 'fulfilled') return { name, state: attempt.value, checkedAt: Date.now() };
+    const error = attempt.reason;
+    if (error.rateLimited) {
+      ratePauseMs = Math.max(ratePauseMs, error.retryAfterMs || 5000);
+      issue = 'rateLimited';
+    } else if (!issue && (error.status === 403 || error.code === 'OPENAPI00005')) {
+      issue = 'sharedUnavailable';
+    }
+    return { name, state: 'error' };
+  });
+  if (!issue && results.some(result => result.state === 'error')) issue = 'upstream';
+  return { results, issue, ratePauseMs };
+}
+
+function createHandler(env = process.env, fetchImpl = fetch, makeStore = createNicknameStore) {
+  return async function handler(req, res) {
+    res.setHeader('Content-Type', 'application/json; charset=utf-8');
+    res.setHeader('Cache-Control', 'no-store');
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    function reply(status, body) {
+      res.statusCode = status;
+      res.end(JSON.stringify(body));
+    }
+    if (req.method !== 'POST') {
+      res.setHeader('Allow', 'POST');
+      return reply(405, { issue: 'method' });
+    }
+    if (req.headers['sec-fetch-site'] === 'cross-site') return reply(403, { issue: 'origin' });
+    if (req.headers['content-type']?.split(';')[0].trim().toLowerCase() !== 'application/json') {
+      return reply(415, { issue: 'contentType' });
+    }
+    let names;
+    try {
+      ({ names } = (await readBody(req)) ?? {});
+    } catch {
+      return reply(400, { issue: 'invalid' });
+    }
+    if (!Array.isArray(names) || names.length < 1 || names.length > batchSize ||
+        !names.every(name => typeof name === 'string' && name.length === 2 && nickname.test(name)) ||
+        new Set(names).size !== names.length) {
+      return reply(400, { issue: 'invalid' });
+    }
+
+    const apiKey = env.NICKNAME_NEXON_API_KEY?.trim();
+    let store, reservation;
+    const startedAt = Date.now();
+    try {
+      store = apiKey && makeStore(apiKey, env);
+      if (!store) return reply(503, { issue: 'sharedUnavailable' });
+      reservation = await store.reserve(names);
+    } catch {
+      return reply(503, { issue: 'sharedUnavailable' });
+    }
+    if (!reservation.names.length) {
+      return reply(200, { results: reservation.cached, waitMs: reservation.waitMs, issue: reservation.issue });
+    }
+
+    const api = new NexonApi(fetchImpl, () => apiKey);
+    const { results, issue, ratePauseMs } = await check(api, reservation.names);
+    let cacheFailed = false;
+    try {
+      await store.complete(reservation.owner, results, ratePauseMs);
+    } catch {
+      cacheFailed = true;
+    }
+    return reply(200, {
+      results: [...reservation.cached, ...results],
+      waitMs: Math.max(0, reservation.waitMs - (Date.now() - startedAt)),
+      issue,
+      cacheFailed
+    });
+  };
+}
+
+module.exports = createHandler();
+module.exports.createHandler = createHandler;

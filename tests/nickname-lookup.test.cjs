@@ -29,11 +29,11 @@ test('direct input accepts decomposed Hangul and deduplicates normalized names',
 });
 
 test('random suggestions contain two Hangul syllables and do not repeat entered names', () => {
-  const first = core.randomNames(10);
-  const next = core.randomNames(10, first);
-  assert.equal(first.length, 10);
-  assert.equal(next.length, 10);
-  assert.equal(new Set([...first, ...next]).size, 20);
+  const first = core.randomNames(core.pageSize);
+  const next = core.randomNames(core.pageSize, first);
+  assert.equal(first.length, 100);
+  assert.equal(next.length, 100);
+  assert.equal(new Set([...first, ...next]).size, 200);
   assert.ok([...first, ...next].every(name => core.nickname.test(name)));
 });
 

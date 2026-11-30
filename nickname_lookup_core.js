@@ -6,6 +6,8 @@
   const syllable = /^[가-힣]$/u;
   const nickname = /^[가-힣]{2}$/u;
   const pageSize = 100;
+  const batchSize = 4;
+  const intervalMs = 1100;
   const randomSyllables = [...new Set((
     '가각간감갑강개건검결경고곤곰공과구국굴궁규금기길꽃나낙난남낭내노논놀누눈늘니닐' +
     '다단달담당대더도독돈돌동두둔둥드들라락란람랑래량러려로록론루룬류리린림마말맑매' +
@@ -72,12 +74,12 @@
       throw new Error('Unexpected character lookup response');
     } catch (error) {
       // The documented code covers both an absent name and invalid parameters.
-      if (error.status === 400 && error.code === 'OPENAPI00004') return 'missing';
+      if (error.status === 400 && ['OPENAPI00003', 'OPENAPI00004'].includes(error.code)) return 'missing';
       throw error;
     }
   }
 
-  const core = { normalize, parseNames, randomNames, syllable, nickname, pageSize, combinations, lookup };
+  const core = { normalize, parseNames, randomNames, syllable, nickname, pageSize, batchSize, intervalMs, combinations, lookup };
   if (typeof module === 'object' && module.exports) module.exports = core;
   else root.NicknameLookup = core;
 })(globalThis);

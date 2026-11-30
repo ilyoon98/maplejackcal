@@ -15,16 +15,12 @@ const recipes = {
   'nickname_lookup.html': {
     async prepare(page) {
       await page.clock.setFixedTime(new Date('2026-11-29T03:00:00Z'));
-      await page.route('https://open.api.nexon.com/maplestory/v1/id?*', route => {
-        const name = new URL(route.request().url()).searchParams.get('character_name');
-        return name === '예시'
-          ? route.fulfill({ json: { ocid: 'illustrated-help-example' } })
-          : route.fulfill({ status: 400, json: { error: { name: 'OPENAPI00004' } } });
-      });
+      await page.route('**/api/nickname-check', route => route.fulfill({ json: {
+        results: route.request().postDataJSON().names.map(name => ({ name, state: name === '예시' ? 'found' : 'missing' }))
+      } }));
     },
     async capture(page, shot) {
       await page.setViewportSize({ width: 472, height: 1000 });
-      await page.evaluate(() => NexonKey.set('illustrated-help-example-key'));
       await page.locator('#nicknameNames').fill('예시, 가루');
       await shot('direct', ['#nicknameNames'], { crop: ['label[for="nicknameNames"]'] });
       await shot('direct-lookup', ['#nicknameSubmit'], { crop: ['.nickname-key'] });
@@ -41,9 +37,9 @@ const recipes = {
       await shot('range-result', ['#nicknameRows li', '#nicknameCopy'], { crop: ['#nicknameResultScope'] });
       await page.getByRole('radio', { name: '직접 입력' }).check();
       let randomRequests = 0;
-      await page.route('https://open.api.nexon.com/maplestory/v1/id?*', route => ++randomRequests <= 8
-        ? route.fulfill({ json: { ocid: 'illustrated-help-example' } })
-        : route.fulfill({ status: 400, json: { error: { name: 'OPENAPI00004' } } }));
+      await page.route('**/api/nickname-check', route => route.fulfill({ json: {
+        results: route.request().postDataJSON().names.map(name => ({ name, state: ++randomRequests <= 98 ? 'found' : 'missing' }))
+      } }));
       await shot('random-lookup', ['#nicknameRandom'], { crop: ['#nicknameSubmit', '.nickname-key'] });
       await page.locator('#nicknameRandom').click();
       await page.waitForFunction(() => document.querySelector('#nicknameStatus').textContent.includes('조회 완료'));

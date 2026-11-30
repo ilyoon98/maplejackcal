@@ -991,8 +991,8 @@ window.SiteHelpData = {
           {
             "title": "랜덤 후보 조회하기",
             "image": "capture-guide/nickname_lookup/random-lookup.png",
-            "text": "랜덤 10개 만들고 조회를 누르세요.",
-            "alt": "닉네임 조회 옆의 랜덤 10개 만들고 조회 버튼",
+            "text": "랜덤 100개 만들고 조회를 누르세요.",
+            "alt": "닉네임 조회 옆의 랜덤 100개 만들고 조회 버튼",
             "width": 617,
             "height": 141
           },
@@ -1030,7 +1030,7 @@ window.SiteHelpData = {
             "image": "capture-guide/nickname_lookup/range-result.png",
             "text": "후보를 복사해 게임에서 확인하세요.",
             "alt": "조합 탐색에서 조회한 예시 닉네임의 결과",
-            "width": 453,
+            "width": 447,
             "height": 308
           }
         ]

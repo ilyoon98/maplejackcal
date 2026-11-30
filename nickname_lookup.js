@@ -8,8 +8,9 @@
   const date = new Intl.DateTimeFormat('ko-KR', {
     dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Seoul'
   });
-  const states = { found: '이미 사용 중', missing: 'API에서 찾지 못함', pending: '아직 조회 안 함' };
+  const states = { found: '이미 사용 중', missing: 'API에서 찾지 못함', pending: '미확인' };
   const get = id => document.getElementById('nickname' + id);
+  const pause = ms => new Promise(resolve => setTimeout(resolve, ms));
   const mode = () => document.querySelector('input[name="nicknameMode"]:checked').value;
   const rangeSettings = () => ({
     first: core.normalize(get('First').value), last: core.normalize(get('Last').value),
@@ -112,12 +113,11 @@
     get('Options').disabled = Boolean(controller);
     get('Manual').hidden = !manual;
     get('Range').hidden = manual;
-    get('KeyState').textContent = NexonKey.has() ? '등록한 넥슨 API 키를 사용합니다.' : '조회하려면 넥슨 API 키를 등록하세요.';
     get('Submit').disabled = Boolean(controller);
     get('Submit').textContent = controller && !randomActive ? '조회 중…' : '닉네임 조회';
     get('Random').hidden = !manual;
     get('Random').disabled = Boolean(controller);
-    get('Random').textContent = randomActive ? '랜덤 조회 중…' : pendingRandom() ? '남은 랜덤 후보 조회' : '랜덤 10개 만들고 조회';
+    get('Random').textContent = randomActive ? '랜덤 조회 중…' : pendingRandom() ? '남은 랜덤 후보 조회' : '랜덤 100개 만들고 조회';
     get('Stop').hidden = !controller;
   }
 
@@ -144,7 +144,8 @@
     const scope = random ? `랜덤 조회. ${progress} ${time}` : single ? time
       : `${origin}. ${names[0]} 외 ${names.length - 1}개. ${progress} ${time}`;
     get('ResultScope').hidden = !scope;
-    get('ResultScope').textContent = scope + saveNote;
+    const shared = batch.sharedHits ? ` 공용 기록 ${number.format(batch.sharedHits)}개를 재사용했습니다.` : '';
+    get('ResultScope').textContent = scope + saveNote + shared;
     get('Progress').max = names.length;
     get('Progress').value = checked;
     get('Progress').hidden = checked === names.length;
@@ -165,6 +166,7 @@
       row.append(label, badge);
       return [row];
     });
+    if (!single) rows.sort((left, right) => (left.dataset.state !== 'missing') - (right.dataset.state !== 'missing'));
     get('Rows').replaceChildren(...rows);
     get('RowsEmpty').hidden = rows.length > 0;
     if (random) {
@@ -223,8 +225,43 @@
 
   function readRandomQuery() {
     const excluded = [...core.parseNames(get('Names').value).names, ...(batch?.names || [])];
-    const names = pendingRandom() ? batch.names : core.randomNames(10, excluded);
+    const names = pendingRandom() ? batch.names : core.randomNames(core.pageSize, excluded);
     return { names, range: null, random: true };
+  }
+
+  async function lookupShared(names, signal, save) {
+    let pending = names;
+    let lastResponse = Date.now();
+    while (pending.length) {
+      signal.throwIfAborted();
+      const candidates = pending.slice(0, core.batchSize);
+      const response = await fetch('/api/nickname-check', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ names: candidates }),
+        signal: AbortSignal.any([signal, AbortSignal.timeout(25000)])
+      });
+      const data = await response.json();
+      signal.throwIfAborted();
+      if (response.ok && Array.isArray(data.results)) {
+        const resolved = data.results.filter(entry => candidates.includes(entry.name) &&
+          (entry.state === 'found' || entry.state === 'missing'));
+        if (resolved.length) {
+          const completed = new Set(resolved.map(entry => entry.name));
+          pending = pending.filter(name => !completed.has(name));
+          lastResponse = Date.now();
+          save(resolved);
+        }
+      }
+      if (data.issue || !response.ok || !Array.isArray(data.results)) {
+        throw Object.assign(new Error('Shared nickname lookup failed'), { code: data.issue });
+      }
+      if (pending.length && Date.now() - lastResponse > 35000) {
+        throw Object.assign(new Error('Shared nickname lookup is busy'), { code: 'sharedBusy' });
+      }
+      if (pending.length && (data.waitMs > 0 || !data.results.length)) {
+        await pause(Math.min(core.intervalMs, data.waitMs || 500));
+      }
+    }
   }
 
   async function search(button, read) {
@@ -233,14 +270,6 @@
     const query = read();
     if (!query) return;
     const key = NexonKey.get();
-    if (!key) {
-      status('조회하려면 위의 API 키 설정에서 넥슨 키를 등록하세요.', 'warning');
-      return;
-    }
-    if (cooldown > Date.now()) {
-      status(retryMessage(), 'warning');
-      return;
-    }
     const resume = batch && Date.now() - batch.startedAt < retentionMs && batch.results.includes(null) &&
       Boolean(batch.random) === Boolean(query.random) &&
       JSON.stringify(batch.range) === JSON.stringify(query.range) &&
@@ -255,26 +284,40 @@
     const moveFocus = document.activeElement === button;
     controller = new AbortController();
     const { signal } = controller;
-    const api = new NexonApi((...args) => fetch(...args), () => key);
-    const request = api.get.bind(api);
+    const indexes = new Map(batch.names.map((name, index) => [name, index]));
+    const remaining = () => batch.names.filter((_, index) => !batch.results[index]);
+    const save = results => {
+      for (const { name, state, cached } of results) {
+        batch.results[indexes.get(name)] = state;
+        if (cached) batch.sharedHits = (batch.sharedHits || 0) + 1;
+      }
+      batch.updatedAt = Date.now();
+      batch.restored = false;
+      saveBatch();
+      renderResults();
+    };
     renderControls();
     renderResults();
     if (moveFocus) get('Stop').focus();
-    status(resume ? '남은 닉네임을 조회 중…' : query.random ? '랜덤 닉네임 10개를 조회 중…' : '닉네임 조회 중…');
+    status(resume ? '남은 닉네임을 조회 중…' : query.random ? `랜덤 닉네임 ${query.names.length}개를 조회 중…` : '닉네임 조회 중…');
     try {
-      for (let i = 0; i < batch.names.length; i++) {
-        if (batch.results[i]) continue;
-        signal.throwIfAborted();
-        const requestSignal = AbortSignal.any([signal, AbortSignal.timeout(12000)]);
-        const result = await core.lookup(request, batch.names[i], requestSignal);
-        signal.throwIfAborted();
-        batch.results[i] = result;
-        batch.updatedAt = Date.now();
-        batch.restored = false;
-        saveBatch();
-        renderResults();
-        // A single sequential queue with at least 250 ms between requests.
-        if (i + 1 < batch.names.length) await new Promise(resolve => setTimeout(resolve, 250));
+      try {
+        await lookupShared(remaining(), signal, save);
+      } catch (error) {
+        if (error.code !== 'sharedUnavailable' || !key) throw error;
+        if (cooldown > Date.now()) throw Object.assign(new Error('Personal API cooldown'), { rateLimited: true, retryAfterMs: cooldown - Date.now() });
+        status('이 브라우저에 등록한 키로 조회 중…');
+        const api = new NexonApi((...args) => fetch(...args), () => key);
+        const request = api.get.bind(api);
+        const names = remaining();
+        for (let i = 0; i < names.length; i++) {
+          if (i) await pause(250);
+          signal.throwIfAborted();
+          const requestSignal = AbortSignal.any([signal, AbortSignal.timeout(12000)]);
+          const state = await core.lookup(request, names[i], requestSignal);
+          signal.throwIfAborted();
+          save([{ name: names[i], state }]);
+        }
       }
       const verdict = query.random ? ` 후보 ${batch.results.filter(value => value === 'missing').length}개를 찾았습니다.`
         : batch.names.length === 1 ? ` ‘${batch.names[0]}’ ${states[batch.results[0]]}.` : '';
@@ -294,6 +337,10 @@
         cooldown = Date.now() + (error.retryAfterMs || 0);
         saveBatch();
         status(retryMessage(), 'warning');
+      } else if (error.code === 'rateLimited' || error.code === 'dailyLimit' || error.code === 'sharedBusy') {
+        status(`공용 조회 대기. 잠시 뒤 다시 시도하세요. ${retry}`, 'warning');
+      } else if (error.code === 'sharedUnavailable') {
+        status('공용 조회에 연결할 수 없습니다. 다시 시도하거나 API 키 설정에서 개인 키를 등록하세요.', 'warning');
       } else if (['OPENAPI00002', 'OPENAPI00005', 'OPENAPI00006'].includes(error.code)) {
         status('조회 실패. API 키 설정에서 한국 메이플스토리용 키를 확인한 뒤 다시 조회하세요.', 'error');
       } else {
@@ -354,11 +401,6 @@
       SiteUX.toast(get('Toast'), '브라우저의 클립보드 권한을 확인한 뒤 다시 복사하세요.', 'warning');
     }
   });
-  window.addEventListener('nexon-key-changed', renderControls);
-  window.addEventListener('storage', event => {
-    if (event.key === NexonKey.STORAGE_KEY || event.key === null) renderControls();
-  });
-
   if (batch) batch.restored = true;
   renderRange();
   renderControls();

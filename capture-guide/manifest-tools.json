@@ -557,6 +557,63 @@
     "example": true
   },
   {
+    "page": "meso_goal.html",
+    "image": "capture-guide/meso_goal/goal.png",
+    "highlights": [
+      ".field:has(#goal-amount)"
+    ],
+    "width": 659,
+    "height": 348,
+    "viewport": {
+      "width": 500,
+      "height": 900
+    },
+    "example": true
+  },
+  {
+    "page": "meso_goal.html",
+    "image": "capture-guide/meso_goal/schedule.png",
+    "highlights": [
+      ".goal-schedule"
+    ],
+    "width": 659,
+    "height": 350,
+    "viewport": {
+      "width": 500,
+      "height": 900
+    },
+    "example": true
+  },
+  {
+    "page": "meso_goal.html",
+    "image": "capture-guide/meso_goal/result.png",
+    "highlights": [
+      ".goal-arrival",
+      ".goal-weekly-total"
+    ],
+    "width": 659,
+    "height": 968,
+    "viewport": {
+      "width": 500,
+      "height": 900
+    },
+    "example": true
+  },
+  {
+    "page": "meso_goal.html",
+    "image": "capture-guide/meso_goal/diary.png",
+    "highlights": [
+      "#goal-diary-form button"
+    ],
+    "width": 659,
+    "height": 551,
+    "viewport": {
+      "width": 500,
+      "height": 900
+    },
+    "example": true
+  },
+  {
     "page": "nickname_lookup.html",
     "image": "capture-guide/nickname_lookup/direct.png",
     "highlights": [
@@ -635,7 +692,7 @@
       "#nicknameRows li",
       "#nicknameCopy"
     ],
-    "width": 453,
+    "width": 447,
     "height": 308,
     "viewport": {
       "width": 472,
@@ -669,63 +726,6 @@
     "viewport": {
       "width": 472,
       "height": 1000
-    },
-    "example": true
-  },
-  {
-    "page": "meso_goal.html",
-    "image": "capture-guide/meso_goal/goal.png",
-    "highlights": [
-      ".field:has(#goal-amount)"
-    ],
-    "width": 659,
-    "height": 348,
-    "viewport": {
-      "width": 500,
-      "height": 900
-    },
-    "example": true
-  },
-  {
-    "page": "meso_goal.html",
-    "image": "capture-guide/meso_goal/schedule.png",
-    "highlights": [
-      ".goal-schedule"
-    ],
-    "width": 659,
-    "height": 350,
-    "viewport": {
-      "width": 500,
-      "height": 900
-    },
-    "example": true
-  },
-  {
-    "page": "meso_goal.html",
-    "image": "capture-guide/meso_goal/result.png",
-    "highlights": [
-      ".goal-arrival",
-      ".goal-weekly-total"
-    ],
-    "width": 659,
-    "height": 968,
-    "viewport": {
-      "width": 500,
-      "height": 900
-    },
-    "example": true
-  },
-  {
-    "page": "meso_goal.html",
-    "image": "capture-guide/meso_goal/diary.png",
-    "highlights": [
-      "#goal-diary-form button"
-    ],
-    "width": 659,
-    "height": 551,
-    "viewport": {
-      "width": 500,
-      "height": 900
     },
     "example": true
   }
