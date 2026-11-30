@@ -1297,10 +1297,10 @@ window.SiteHelpData = {
   "meso_goal.html": {
     "steps": [
       {
-        "title": "목표 금액 입력하기",
+        "title": "목표와 보유 메소 입력하기",
         "image": "capture-guide/meso_goal/goal.png",
-        "text": "50을 입력하면 목표는 50억 메소입니다.",
-        "alt": "목표 금액 50과 시작 보유 메소 입력칸",
+        "text": "두 금액을 억 단위로 적으세요.",
+        "alt": "목표 금액 50억 메소와 시작 보유 메소 4억 메소 입력칸",
         "width": 659,
         "height": 348
       },
@@ -1310,7 +1310,7 @@ window.SiteHelpData = {
         "text": "하루 소재와 주간 사냥 일수를 적으세요.",
         "alt": "하루 1.5소재와 주 3일을 입력한 사냥 계획",
         "width": 659,
-        "height": 350
+        "height": 267
       },
       {
         "title": "달성일과 수익 확인하기",
@@ -1318,7 +1318,7 @@ window.SiteHelpData = {
         "text": "더 모을 메소를 보세요.",
         "alt": "예상 달성일, 더 모을 메소, 주간 예상 수익이 표시된 결과 카드",
         "width": 659,
-        "height": 593
+        "height": 555
       },
       {
         "title": "실제 수익 기록하기",

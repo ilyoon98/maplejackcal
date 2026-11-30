@@ -183,8 +183,8 @@ const recipes = {
       ] } });
     },
     async capture(page, shot) {
-      await fill(page, [['#goal-amount', '50'], ['#goal-balance', '400000000']]);
-      await shot('goal', ['.field:has(#goal-amount)'], { crop: ['.field:has(#goal-balance)'] });
+      await fill(page, [['#goal-amount', '50'], ['#goal-balance', '4']]);
+      await shot('goal', ['.field:has(#goal-amount)', '.field:has(#goal-balance)']);
       await fill(page, [['#goal-sessions', '1.5'], ['#goal-hunt-days', '3'], ['#goal-drop', '200'], ['#goal-meso', '100']]);
       await shot('schedule', ['.goal-schedule']);
       await shot('result', ['.goal-arrival', '.goal-summary'], { crop: ['#goal-result-title', '.goal-method summary'] });

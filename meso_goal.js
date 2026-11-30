@@ -14,10 +14,11 @@
   const daysPerWeek = 7;
   const eok = 100_000_000n;
   const maxMeso = BigInt(Number.MAX_SAFE_INTEGER);
+  const amountUnits = { amount: '억', balance: '억', 'fragment-price': '만' };
   const money = value => value === null ? '—'
     : MoneyInput.koreanAmount(typeof value === 'bigint' ? value : BigInt(Math.round(value)));
 
-  const planFields = ['amount', 'balance', 'sessions', 'hunt-days', 'character', 'drop', 'meso'];
+  const planFields = ['amount', 'balance', 'sessions', 'hunt-days', 'character', 'drop', 'meso', 'fragment-price'];
   const buffNames = Object.keys(HuntingIncome.buffs);
   const options = [...buffNames, 'sell-fragments'];
   const plan = storage.read(planKey);
@@ -28,24 +29,20 @@
   for (const name of planFields) {
     if (typeof plan?.[name] === 'string') field(name).value = plan[name];
   }
-  if (plan?.amountUnit !== 'eok') {
-    const previous = parseMeso(field('amount').value.trim());
-    field('amount').value = previous > 0n
-      ? (previous / eok + '.' + String(previous % eok).padStart(8, '0')).replace(/0+$/, '').replace(/\.$/, '')
-      : '';
+  for (const name of ['amount', 'balance']) {
+    if (plan?.[name + 'Unit'] === 'eok') continue;
+    const input = field(name);
+    const previous = parseMeso(input.value.trim());
+    if (previous === null) {
+      input.value = '';
+      continue;
+    }
+    const fraction = String(previous % eok).padStart(8, '0').replace(/0+$/, '');
+    input.value = String(previous / eok) + (fraction ? '.' + fraction : '');
   }
   for (const name of options) {
     if (typeof plan?.options?.[name] === 'boolean') field(name).checked = plan.options[name];
   }
-  for (const name of buffNames) {
-    const { drop, meso, finalMeso } = HuntingIncome.buffs[name];
-    field(name + '-effect').textContent = [
-      drop && '아획 +' + drop + '%p',
-      meso && '메획 +' + meso + '%p',
-      finalMeso && '최종 메소 ×' + (1 + finalMeso / 100)
-    ].filter(Boolean).join(', ');
-  }
-
   function setNote(name, message, error = false) {
     const note = field(name);
     note.textContent = message;
@@ -53,36 +50,42 @@
     note.classList.toggle('goal-error', error);
   }
 
-  function parseMeso(raw, inEok = false) {
-    const pattern = inEok
-      ? /^(?:(?:\d+|\d{1,3}(?:,\d{3})+)(?:\.\d{1,8})?|\.\d{1,8})$/
-      : /^(?:\d+|\d{1,3}(?:,\d{3})+)$/;
-    if (!pattern.test(raw)) return null;
-    const [whole, fraction = ''] = raw.replaceAll(',', '').split('.');
-    const value = inEok ? BigInt(whole || '0') * eok + BigInt(fraction.padEnd(8, '0')) : BigInt(whole);
+  function parseMeso(raw, decimalPlaces = 0) {
+    const match = /^(\d+|\d{1,3}(?:,\d{3})+)?(?:\.(\d+))?$/.exec(raw);
+    if (!match || !raw) return null;
+    const [, whole = '0', fraction = ''] = match;
+    if (fraction.length > decimalPlaces) return null;
+    const value = BigInt(whole.replaceAll(',', '') + fraction.padEnd(decimalPlaces, '0'));
     return value <= maxMeso ? value : null;
   }
 
-  function amount(name, fallback, hint = '') {
+  function amount(name, fallback) {
     const input = field(name);
-    const raw = input.value.trim();
-    const inEok = name === 'amount';
-    const value = parseMeso(raw, inEok);
-    const valid = value !== null && (!inEok || value > 0n);
+    const raw = input.disabled ? '' : input.value.trim();
+    const unit = amountUnits[name];
+    const decimalPlaces = unit === '억' ? 8 : unit === '만' ? 4 : 0;
+    const value = parseMeso(raw, decimalPlaces);
+    const valid = value !== null && (name !== 'amount' || value > 0n);
     const invalid = raw !== '' && !valid;
     input.setAttribute('aria-invalid', String(invalid));
-    setNote(name + '-note', invalid
-      ? inEok ? '입력 오류. 0보다 큰 억 단위 금액을 소수 8자리까지 입력하세요. 최대 ' + money(maxMeso) + '입니다.'
-        : '입력 오류. 0 이상 ' + money(maxMeso) + ' 이하의 정수를 입력하세요.'
-      : raw ? [money(value), hint].filter(Boolean).join(' · ') : hint, invalid);
+    let note = '';
+    if (invalid) {
+      const range = name === 'amount' ? '0보다 큰' : '0 이상인';
+      note = unit
+        ? '입력 오류. ' + range + ' ' + unit + ' 단위 금액을 소수 ' + decimalPlaces + '자리까지 입력하세요. 최대 ' + money(maxMeso) + '입니다.'
+        : '입력 오류. 0 이상 ' + money(maxMeso) + ' 이하의 정수를 입력하세요.';
+    } else if (raw && name !== 'fragment-price') {
+      note = money(value);
+    }
+    setNote(name + '-note', note, invalid);
     return raw === '' ? fallback : valid ? value : null;
   }
 
-  function numericInput(name, hint, error) {
+  function numericInput(name, error) {
     const input = field(name);
     const invalid = !input.validity.valid;
     input.setAttribute('aria-invalid', String(invalid));
-    setNote(name + '-note', invalid ? '입력 오류. ' + error : hint, invalid);
+    setNote(name + '-note', invalid ? '입력 오류. ' + error : '', invalid);
     return !invalid && input.value !== '' ? input.valueAsNumber : null;
   }
 
@@ -98,36 +101,40 @@
   }
 
   function update() {
-    const target = amount('amount', null, field('amount').value.trim() ? '' : '50을 입력하면 50억 메소입니다.');
-    const startBalance = amount('balance', 0n, '일지의 실제 수익을 시작 보유 메소에 더합니다.');
+    const target = amount('amount', null);
+    const startBalance = amount('balance', 0n);
     const balance = startBalance === null ? null
       : diaryEntries.reduce((total, entry) => total + BigInt(entry.meso ?? 0), startBalance);
-    const sessions = numericInput('sessions', '1소재는 30분입니다.', '0~48회에서 0.5회 단위로 입력하세요.');
-    const huntDays = numericInput('hunt-days', '0일이면 보스 수익만 계산합니다.', '0~7일 사이의 정수를 입력하세요.');
+    const sessions = numericInput('sessions', '0~48회에서 0.5회 단위로 입력하세요.');
+    const huntDays = numericInput('hunt-days', '0~7일 사이의 정수를 입력하세요.');
     const settings = HuntingIncome.loadSettings();
     const sell = field('sell-fragments').checked;
+    field('fragment-price').disabled = !sell;
+    const fragmentPrice = amount('fragment-price', sell ? BigInt(HuntingIncome.defaults.fragmentPrice) : 0n);
     const buffs = Object.fromEntries(buffNames.map(name => [name, field(name).checked]));
     const createHunt = (drop, meso) => new HuntingIncome({
-      ...settings, drop, meso, buffs, fragmentPrice: sell ? settings.fragmentPrice : 0
+      ...settings, drop, meso, buffs, fragmentPrice: Number(fragmentPrice)
     });
     let best;
     let hunt;
-    for (const candidate of Array.isArray(ratesSource?.candidates) ? ratesSource.candidates : []) {
-      if (!['drop', 'meso'].every(name => Number.isFinite(candidate?.[name]) && candidate[name] >= 0 && candidate[name] <= 10000)) continue;
-      const estimate = createHunt(candidate.drop, candidate.meso);
-      const higherRates = best && (candidate.meso > best.meso || (candidate.meso === best.meso && candidate.drop > best.drop));
-      if (!hunt || estimate.sessionMeso > hunt.sessionMeso || (estimate.sessionMeso === hunt.sessionMeso && higherRates)) {
-        best = candidate;
-        hunt = estimate;
+    if (fragmentPrice !== null && Array.isArray(ratesSource?.candidates)) {
+      for (const candidate of ratesSource.candidates) {
+        if (!['drop', 'meso'].every(name => Number.isFinite(candidate?.[name]) && candidate[name] >= 0 && candidate[name] <= 10000)) continue;
+        const estimate = createHunt(candidate.drop, candidate.meso);
+        const higherRates = best && (candidate.meso > best.meso || (candidate.meso === best.meso && candidate.drop > best.drop));
+        if (!hunt || estimate.sessionMeso > hunt.sessionMeso || (estimate.sessionMeso === hunt.sessionMeso && higherRates)) {
+          best = candidate;
+          hunt = estimate;
+        }
       }
     }
     if (best) {
       field('drop').value = best.drop;
       field('meso').value = best.meso;
     }
-    const drop = numericInput('drop', '', '0~10,000%를 입력하세요.');
-    const meso = numericInput('meso', '', '0~10,000%를 입력하세요.');
-    if (!hunt && drop !== null && meso !== null) hunt = createHunt(drop, meso);
+    const drop = numericInput('drop', '0~10,000%를 입력하세요.');
+    const meso = numericInput('meso', '0~10,000%를 입력하세요.');
+    if (!hunt && fragmentPrice !== null && drop !== null && meso !== null) hunt = createHunt(drop, meso);
     const bosses = BossIncome.weeklyProjection();
     const daily = sessions === 0 ? 0 : sessions === null || !hunt ? null : hunt.sessionMeso * sessions;
     const weeklyHunt = huntDays === null ? null : huntDays === 0 ? 0 : daily === null ? null : daily * huntDays;
@@ -135,22 +142,8 @@
     const remaining = target === null || balance === null ? null : balance >= target ? 0 : Number(target - balance);
     const days = daysToGoal(remaining, daily, huntDays, weeklyTotal);
 
-    const kills = settings.sixMinuteKills !== '' && settings.sixMinuteKills != null
-      ? '6분 ' + number.format(settings.sixMinuteKills) + '마리'
-      : '젠당 ' + number.format(settings.mobs) + '마리';
-    field('hunt-settings').textContent = '몬스터 Lv. ' + settings.monster + ', ' + kills
-      + (sell ? ', 조각 개당 ' + money(settings.fragmentPrice ?? HuntingIncome.defaults.fragmentPrice) : '') + ' 기준.';
     field('weekly-hunt').textContent = money(weeklyHunt);
     field('weekly-total').textContent = money(weeklyTotal);
-    let basis = '';
-    if (days > 0 && weeklyHunt > 0) {
-      basis = '하루 ' + number.format(sessions * 30) + '분씩 주 ' + number.format(huntDays) + '일 사냥';
-      if (bosses.meso > 0) basis += '하고 7일마다 보스 수익을 더해요.';
-      else basis += '하는 기준이에요.';
-    } else if (days > 0 && weeklyHunt === 0) {
-      basis = '7일마다 들어오는 보스 수익을 기준으로 계산했어요.';
-    }
-    setNote('weekly-basis', basis);
     field('boss-income').textContent = money(bosses.meso);
     field('boss-source').textContent = bosses.characterCount
       ? number.format(bosses.characterCount) + '캐릭터의 저장된 주간 보스 기준.' : '저장된 주간 보스가 없어 0 메소로 계산합니다.';
@@ -174,6 +167,7 @@
     else if (days === 0) arrival = '이미 목표 메소를 모았어요.';
     else if (huntDays === null) arrival = '주간 사냥 일수를 입력하세요.';
     else if (weeklyTotal === null && sessions === null) arrival = '하루 소재 횟수를 입력하세요.';
+    else if (weeklyTotal === null && fragmentPrice === null) arrival = '조각 판매가를 확인하세요.';
     else if (weeklyTotal === null) arrival = '아획과 메획을 입력하거나 불러오세요.';
     else if (days === null) arrival = '사냥 수입 또는 주간 보스 수익을 설정하세요.';
     else {
@@ -184,16 +178,14 @@
     field('days').textContent = days === null ? '—' : number.format(days);
     field('days-unit').hidden = days === null;
     field('arrival').textContent = arrival;
-    const presetLabel = best ? (best.gear ? '장비 ' + best.gear + '번' : '현재 장비') + ', '
-      + (best.ability ? '어빌리티 ' + best.ability + '번' : '현재 어빌리티') + ' 기준 추정' : '조회 당시 종합 능력치';
-    setNote('rates-source', ratesSource ? ratesSource.name + '의 ' + presetLabel + '. '
-      + dateFormat.format(ratesSource.at) + ' 조회.' + (ratesSource.partial ? ' 일부 프리셋 조회 실패.' : '') : '');
   }
 
   function savePlan() {
     const values = Object.fromEntries(planFields.map(name => [name, field(name).value]));
     const selections = Object.fromEntries(options.map(name => [name, field(name).checked]));
-    field('storage-error').hidden = storage.write(planKey, { ...values, amountUnit: 'eok', options: selections, ratesSource });
+    field('storage-error').hidden = storage.write(planKey, {
+      ...values, amountUnit: 'eok', balanceUnit: 'eok', options: selections, ratesSource
+    });
   }
 
   const characterInput = field('character');
@@ -217,14 +209,6 @@
       update();
       savePlan();
     });
-    if (name === 'balance') {
-      input.addEventListener('blur', () => {
-        if (input.value.trim() && input.getAttribute('aria-invalid') === 'false') {
-          input.value = number.format(Number(input.value.replaceAll(',', '')));
-          savePlan();
-        }
-      });
-    }
   }
   for (const name of options) {
     field(name).addEventListener('change', () => {
@@ -341,7 +325,7 @@
   const diaryForm = field('diary-form');
   function diaryInputs() {
     const meso = amount('diary-income', null);
-    const sessions = numericInput('diary-sessions', '', '0~48회에서 0.5회 단위로 입력하세요.');
+    const sessions = numericInput('diary-sessions', '0~48회에서 0.5회 단위로 입력하세요.');
     return { meso, sessions };
   }
   diaryForm.addEventListener('input', () => {

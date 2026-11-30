@@ -13,7 +13,9 @@ const bossPlan = { characters: [
   { name: '첫째', bosses: { '스우': { diffIdx: 0, party: 2 }, '검은 마법사': { diffIdx: 0, party: 1, complete: true } } },
   { name: '둘째', bosses: { '스우': { diffIdx: 0, party: 1, complete: true } } }
 ] };
-const hunting = { ...require('../hunting_income.js').defaults, monster: 260, sixMinuteKills: 1000, fragmentPrice: 0 };
+const HuntingIncome = require('../hunting_income.js');
+const { koreanAmount } = require('../money_input.js');
+const hunting = { ...HuntingIncome.defaults, monster: 260, sixMinuteKills: 1000, fragmentPrice: 0 };
 const option = (drop, meso) => ({ potential_option_1: '아이템 드롭률 : +' + drop + '%', potential_option_2: '메소 획득량 : +' + meso + '%' });
 const equipment = {
   preset_no: 1,
@@ -78,6 +80,16 @@ async function main() {
     const goal = suffix => page.locator('#goal-' + suffix);
     const read = async (suffix, value) => assert.equal(await goal(suffix).textContent(), value);
     assert.equal(await page.locator('h1').textContent(), '메소 목표 일지');
+    const buffIcons = page.locator('.goal-options img');
+    assert.equal(await buffIcons.count(), 3);
+    assert.ok(await buffIcons.evaluateAll(images => images.every(img => img.complete && img.naturalWidth > 0)));
+    assert.equal(await goal('weekly-basis').count(), 0);
+    assert.equal(await goal('rates-source').count(), 0);
+    assert.equal(await page.getByRole('link', { name: '사냥터·조각가 설정 (새 탭)' }).count(), 0);
+    assert.equal(await goal('sessions-note').isVisible(), false);
+    assert.equal(await goal('hunt-days-note').isVisible(), false);
+    assert.equal(await goal('fragment-price').inputValue(), '');
+    assert.equal(await goal('fragment-price').getAttribute('placeholder'), '기본 650');
     await read('arrival', '목표 금액을 입력하세요.');
     await read('boss-income', '0 메소');
     await read('weekly-hunt', '—');
@@ -90,9 +102,19 @@ async function main() {
     });
     await page.reload();
     assert.equal(await goal('amount').inputValue(), '1.00000001');
+    assert.equal(await goal('balance').inputValue(), '0.000012');
     assert.equal(await goal('hunt-days').inputValue(), '7');
     await read('amount-note', '1억 1 메소');
     await read('current-balance', '1200 메소');
+    await page.evaluate(() => {
+      localStorage.setItem('meso-goal.plan.v1', JSON.stringify({
+        amountUnit: 'eok', amount: '480', balance: '6,000,000,001'
+      }));
+    });
+    await page.reload();
+    assert.equal(await goal('amount').inputValue(), '480');
+    assert.equal(await goal('balance').inputValue(), '60.00000001');
+    await read('current-balance', '60억 1 메소');
     await goal('amount').fill('1');
     await goal('balance').fill('0');
     await goal('sessions').fill('0');
@@ -111,7 +133,6 @@ async function main() {
     await read('weekly-total', '8억 1750만 메소');
     await read('days', '7');
     await read('arrival', '2026년 12월 6일 달성 예상');
-    await read('weekly-basis', '7일마다 들어오는 보스 수익을 기준으로 계산했어요.');
     await source.reload();
     assert.equal(await source.locator('#sumWeekly').textContent(), '8억 1,750만');
 
@@ -124,6 +145,7 @@ async function main() {
     await read('effective-rates', '적용 아획 70%, 메소 배율 ×1.8');
     const buffNames = ['wealthElixir', 'unionWealth', 'unionLuck'];
     for (const name of buffNames) await goal(name).uncheck();
+    await goal('fragment-price').fill('0');
     await read('session-income', '585만 메소');
 
     await page.evaluate(() => localStorage.setItem('nxopen_api_key', 'test-key'));
@@ -137,26 +159,40 @@ async function main() {
     failAbility = false;
     await goal('lookup').click();
     await page.getByText('기대 수익이 가장 높은 프리셋을 적용했습니다.').waitFor();
-    assert.match(await goal('rates-source').textContent(), /장비 2번, 어빌리티 2번/);
+    assert.equal(await goal('drop').inputValue(), '87');
+    assert.equal(await goal('meso').inputValue(), '140');
     await read('session-income', '2340만 메소');
     for (const name of buffNames) await goal(name).check();
     await read('effective-rates', '적용 아획 157%, 메소 배율 ×3.48');
     await read('session-income', '3393만 메소');
     for (const name of buffNames) await goal(name).uncheck();
 
-    await source.evaluate(hunt => {
-      localStorage.setItem('hunting.settings.v1', JSON.stringify({ ...hunt, fragmentPrice: 6500000 }));
-    }, hunting);
-    await goal('rates-source').filter({ hasText: '장비 3번, 어빌리티 2번' }).waitFor();
-    assert.match(await goal('fragment-income').textContent(), /조각 판매 예상 .* 포함/);
-    await goal('sell-fragments').uncheck();
-    assert.match(await goal('rates-source').textContent(), /장비 2번, 어빌리티 2번/);
-    await read('fragment-income', '솔 에르다 조각 보관');
+    const projectedSale = price => {
+      const estimate = new HuntingIncome({ ...hunting, drop: 147, meso: 120, fragmentPrice: price, buffs: {} });
+      return '조각 판매 예상 ' + koreanAmount(Math.round(estimate.fragmentMeso)) + ' 포함';
+    };
+    await goal('fragment-price').fill('');
+    assert.equal(await goal('drop').inputValue(), '147');
+    assert.equal(await goal('meso').inputValue(), '120');
+    await read('fragment-income', projectedSale(6_500_000));
+    await goal('fragment-price').fill('1,300.0001');
+    await read('fragment-income', projectedSale(13_000_001));
     await source.close();
+    await page.reload();
+    assert.equal(await goal('fragment-price').inputValue(), '1,300.0001');
+    await read('fragment-income', projectedSale(13_000_001));
+    await goal('fragment-price').fill('-1');
+    assert.equal(await goal('fragment-price').getAttribute('aria-invalid'), 'true');
+    await read('arrival', '조각 판매가를 확인하세요.');
+    await goal('fragment-price').fill('1,300.0001');
+    await goal('sell-fragments').press('Space');
+    assert.equal(await goal('fragment-price').isDisabled(), true);
+    assert.equal(await goal('drop').inputValue(), '87');
+    assert.equal(await goal('meso').inputValue(), '140');
+    await read('fragment-income', '솔 에르다 조각 보관');
 
     await goal('sessions').fill('1.5');
     await read('daily-income', '3510만 메소');
-    await read('weekly-basis', '하루 45분씩 주 7일 사냥하고 7일마다 보스 수익을 더해요.');
     await read('weekly-hunt', '2억 4570만 메소');
     await read('weekly-total', '10억 6320만 메소');
     const breakdown = page.getByText('수익 내역과 계산 기준', { exact: true });
@@ -175,7 +211,6 @@ async function main() {
     await read('weekly-total', '—');
     await read('days', '—');
     await goal('hunt-days').fill('3');
-    await read('weekly-basis', '하루 45분씩 주 3일 사냥하고 7일마다 보스 수익을 더해요.');
     await read('daily-income', '3510만 메소');
     await read('weekly-hunt', '1억 530만 메소');
     await read('weekly-total', '9억 2280만 메소');
@@ -193,7 +228,7 @@ async function main() {
     await goal('hunt-days').fill('7');
     await goal('amount').fill('10.63200001');
     await read('days', '8');
-    await goal('balance').fill('1063200001');
+    await goal('balance').fill('10.63200001');
     await read('days', '0');
     await goal('balance').fill('0');
 
@@ -224,6 +259,8 @@ async function main() {
     await save.press('Enter');
     await read('current-balance', '5000만 메소');
     await read('days', '7');
+    assert.equal(await goal('fragment-price').inputValue(), '1,300.0001');
+    assert.equal(await goal('fragment-price').isDisabled(), true);
     await read('arrival', '2026년 12월 6일 달성 예상');
     assert.equal(await goal('balance').inputValue(), '0');
     await page.reload();

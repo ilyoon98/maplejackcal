@@ -560,7 +560,8 @@
     "page": "meso_goal.html",
     "image": "capture-guide/meso_goal/goal.png",
     "highlights": [
-      ".field:has(#goal-amount)"
+      ".field:has(#goal-amount)",
+      ".field:has(#goal-balance)"
     ],
     "width": 659,
     "height": 348,
@@ -577,7 +578,7 @@
       ".goal-schedule"
     ],
     "width": 659,
-    "height": 350,
+    "height": 267,
     "viewport": {
       "width": 500,
       "height": 900
@@ -592,7 +593,7 @@
       ".goal-summary"
     ],
     "width": 659,
-    "height": 593,
+    "height": 555,
     "viewport": {
       "width": 500,
       "height": 900

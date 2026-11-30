@@ -59,6 +59,24 @@
       "url": "https://maplestory.io/api/GMS/255/item/4031229/icon",
       "itemId": 4031229,
       "name": "Sack of Rice"
+    },
+    {
+      "file": "wealth-elixir.webp",
+      "url": "https://maplestorydb.wiki/icons/item/2003551.png",
+      "itemId": 2003551,
+      "name": "재물 획득의 비약"
+    },
+    {
+      "file": "union-wealth.webp",
+      "url": "https://maplestorydb.wiki/icons/item/2023666.png",
+      "itemId": 2023666,
+      "name": "유니온의 부 3단계"
+    },
+    {
+      "file": "union-luck.webp",
+      "url": "https://maplestorydb.wiki/icons/item/2023663.png",
+      "itemId": 2023663,
+      "name": "유니온의 행운 3단계"
     }
   ]
 }
