@@ -962,7 +962,7 @@ window.SiteHelpData = {
           {
             "title": "전체 조회 진행도 보기",
             "image": "capture-guide/nickname_lookup/archive-progress.png",
-            "text": "지금까지 공용 서버에서 확인한 닉네임 수를 보세요.",
+            "text": "공용 조회 건수를 보세요.",
             "alt": "전체 두 글자 조합 중 공용 서버에서 확인한 이름 수",
             "width": 617,
             "height": 420
@@ -970,7 +970,7 @@ window.SiteHelpData = {
           {
             "title": "공용 후보 목록 펼치기",
             "image": "capture-guide/nickname_lookup/archive-list.png",
-            "text": "API에서 못 찾은 닉네임 보기를 펼쳐 최근 후보와 확인 시각을 확인하세요.",
+            "text": "후보 목록을 펼쳐 보세요.",
             "alt": "API에서 못 찾은 예시 닉네임과 각각의 확인 시각",
             "width": 617,
             "height": 362
