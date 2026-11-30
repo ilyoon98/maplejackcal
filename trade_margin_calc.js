@@ -1,8 +1,7 @@
 // 되팔기 손익 계산기.
 //
-// 경매장은 살 때는 수수료가 없고 팔 때만 판매가의 5%를 뗀다. 그래서 산 가격 그대로
-// 다시 걸면 딱 그 5%만큼 손해가 난다. 여기서 내는 숫자는 두 개뿐이다.
-//   본전 판매가 = 원가 / (1 - 수수료율)   ← 수수료가 "올린 판매가"에도 붙으므로 5%를 더하는 것과 다르다
+// 경매장 판매가에 선택한 수수료율(5% 또는 3%)을 적용한다.
+//   본전 판매가 = 원가 / (1 - 수수료율)
 //   순이익      = 판매가 * 수량 * (1 - 수수료율) - 원가
 // 원가 = 개당 구매가 * 수량 + 추가로 들어간 메소(큐브·스타포스 등).
 (function () {
@@ -12,6 +11,7 @@
   const TARGETS = [0, 0.05, 0.1, 0.2, 0.3, 0.5, 1];
 
   const $ = id => document.getElementById(id);
+  const feeButtons = Array.from($('feeOptions').querySelectorAll('[data-fee]'));
   const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const comma = n => n ? Math.round(n).toLocaleString('ko-KR') : '';
   const fmt = n => Number.isFinite(n) ? Math.round(n).toLocaleString('ko-KR') : '-';
@@ -42,7 +42,7 @@
     Object.keys(state).forEach(k => { if (Number.isFinite(saved[k])) state[k] = saved[k]; });
   }
   if (!(state.qty >= 1)) state.qty = 1;
-  if (!(state.fee >= 0) || state.fee >= 100) state.fee = DEFAULT_FEE;
+  if (!feeButtons.some(button => Number(button.dataset.fee) === state.fee)) state.fee = DEFAULT_FEE;
   const save = () => { JsonStorage.local.write(STORE_KEY, state); };
 
   // ---------------------------------------------------------------- 계산
@@ -81,23 +81,17 @@
     $('qty').value = state.qty > 1 ? comma(state.qty) : '';
     $('extraCost').value = comma(state.extra);
     $('sellPrice').value = comma(state.sell);
-    $('feePct').value = state.fee === DEFAULT_FEE ? '' : String(state.fee);
     $('buyPriceUnit').textContent = state.buy ? mesoText(state.buy) + (c.qty > 1 ? ' × ' + c.qty + '개 = ' + mesoText(state.buy * c.qty) : '') : '';
     $('extraCostUnit').textContent = mesoText(state.extra);
     $('sellPriceUnit').textContent = state.sell ? mesoText(state.sell) + (c.qty > 1 ? ' × ' + c.qty + '개 = ' + mesoText(state.sell * c.qty) : '') : '';
 
-    renderFeeChips();
+    feeButtons.forEach(button => {
+      button.setAttribute('aria-pressed', String(Number(button.dataset.fee) === state.fee));
+    });
     renderSellChips(c);
     renderBreakEven(c);
     renderVerdict(c);
     renderTargets(c);
-  }
-
-  function renderFeeChips() {
-    const chips = [{ pct: 5, label: '경매장 5%' }, { pct: 0, label: '수수료 없음' }];
-    $('feeChips').innerHTML = chips.map(ch =>
-      '<button type="button" class="tm-chip' + (state.fee === ch.pct ? ' active' : '') + '" data-fee="' + ch.pct + '">' + esc(ch.label) + '</button>'
-    ).join('');
   }
 
   function renderSellChips(c) {
@@ -113,7 +107,7 @@
     const box = $('breakEvenBox');
     if (!c.evenUnit) {
       box.classList.add('empty');
-      $('breakEvenValue').textContent = state.buy ? '수수료율을 확인하세요' : '구매가를 입력하세요';
+      $('breakEvenValue').textContent = '구매가를 입력하세요';
       $('breakEvenSub').textContent = '';
       return;
     }
@@ -121,7 +115,7 @@
     $('breakEvenValue').textContent = fmt(c.evenUnit) + ' 메소';
     const lossIfSame = state.buy ? Math.round(state.buy * c.qty * c.keep - c.cost) : 0;
     const parts = [mesoText(c.evenUnit) + (c.qty > 1 ? ' × ' + c.qty + '개' : '')];
-    parts.push('원가 ' + mesoText(c.cost) + ' · 수수료 ' + mesoText(c.evenUnit * c.qty - c.cost) + ' 감당');
+    parts.push('수수료 ' + state.fee + '% (' + mesoText(c.evenUnit * c.qty - c.cost) + ')', '원가 ' + mesoText(c.cost));
     if (state.buy && lossIfSame < 0) parts.push('산 가격 그대로 팔면 ' + mesoText(-lossIfSame) + ' 손해');
     $('breakEvenSub').textContent = parts.join(' · ');
   }
@@ -201,28 +195,18 @@
     save();
     render();
   });
-  $('feePct').addEventListener('input', function () {
-    const raw = this.value.replace(/[^0-9.]/g, '');
-    const v = parseFloat(raw);
-    state.fee = Number.isFinite(v) && v >= 0 && v < 100 ? v : DEFAULT_FEE;
-    save();
-    // 입력 중인 칸은 되돌려 쓰면 "5." 같은 중간 상태를 못 치니 그대로 둔다.
-    const keep = raw;
-    render();
-    this.value = keep;
+  feeButtons.forEach(button => {
+    button.addEventListener('click', () => {
+      state.fee = Number(button.dataset.fee);
+      save();
+      render();
+    });
   });
 
   document.addEventListener('click', function (e) {
     const sellBtn = e.target.closest('[data-sell]');
     if (sellBtn) {
       state.sell = parseInt(sellBtn.dataset.sell, 10) || 0;
-      save();
-      render();
-      return;
-    }
-    const feeBtn = e.target.closest('[data-fee]');
-    if (feeBtn) {
-      state.fee = parseFloat(feeBtn.dataset.fee);
       save();
       render();
     }
