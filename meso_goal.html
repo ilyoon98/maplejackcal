@@ -109,44 +109,38 @@
         </div>
 
         <section class="card card-primary layout-right" id="goal-result" aria-labelledby="goal-result-title">
-          <h2 id="goal-result-title" class="goal-icon-label"><img class="goal-icon" src="icons/home/탐정수첩.webp" alt="">목표까지 예상 기간</h2>
+          <h2 id="goal-result-title"><img class="site-title-icon" src="icons/home/탐정수첩.webp" alt="">목표까지 예상 기간</h2>
           <div role="status" aria-atomic="true">
-            <div class="goal-duration">
-              <p class="goal-estimate" id="goal-estimate"><span id="goal-days">—</span><span id="goal-days-unit" hidden>일</span></p>
-              <span id="goal-weeks" class="goal-weeks" hidden></span>
-            </div>
-            <p class="goal-arrival goal-icon-label"><img class="goal-icon" src="icons/home/순간이동의돌.webp" alt=""><span id="goal-arrival">목표 금액을 입력하세요.</span></p>
+            <p class="goal-estimate" id="goal-estimate"><span id="goal-days">—</span><span id="goal-days-unit" hidden>일</span></p>
+            <p class="goal-arrival" id="goal-arrival">목표 금액을 입력하세요.</p>
+            <p class="ux-hint" id="goal-weekly-basis" hidden></p>
           </div>
-          <p class="ux-hint goal-cadence">내일부터 사냥일을 고르게 배치하고, 보스 수익은 7일마다 반영합니다.</p>
+          <dl class="goal-breakdown goal-summary">
+            <div><dt>더 모을 메소</dt><dd id="goal-remaining">—</dd></div>
+            <div><dt>주간 예상 수익</dt><dd id="goal-weekly-total" aria-live="polite">—</dd></div>
+          </dl>
           <div id="goal-progress-group" class="goal-progress" hidden>
             <label for="goal-progress">현재 달성률 <strong id="goal-progress-text"></strong></label>
             <progress id="goal-progress" max="100" value="0"></progress>
           </div>
-          <dl class="goal-breakdown">
-            <div><dt class="goal-icon-label"><img class="goal-icon" src="icons/home/메소주머니.webp" alt="">현재 보유 메소</dt><dd id="goal-current-balance">—</dd></div>
-            <div><dt>더 모을 메소</dt><dd id="goal-remaining">—</dd></div>
-            <div>
-              <dt class="goal-icon-label"><img class="goal-icon" src="icons/craft/소형재물획득의비약.webp" alt="">1소재 기대 수익</dt><dd id="goal-session-income">—</dd>
-              <dd class="goal-boss-source ux-hint" id="goal-effective-rates" hidden></dd>
-              <dd class="goal-boss-source ux-hint" id="goal-fragment-income" hidden></dd>
-            </div>
-            <div><dt>사냥하는 날의 기대 수익</dt><dd id="goal-daily-income">—</dd></div>
-          </dl>
-          <dl class="goal-breakdown goal-weekly" aria-label="주간 예상 수익">
-            <div>
-              <dt>주간 사냥 수익</dt><dd id="goal-weekly-hunt">—</dd>
-              <dd class="goal-boss-source ux-hint" id="goal-weekly-basis"></dd>
-            </div>
-            <div>
-              <dt><span class="goal-weekly-sign" aria-hidden="true">+</span> 주간 보스 수익</dt><dd id="goal-boss-income">—</dd>
-              <dd class="goal-boss-source ux-hint"><span id="goal-boss-source"></span> <a href="boss_income_calc.html" target="_blank" rel="noopener">보스 수익 정산 (새 탭)</a></dd>
-            </div>
-            <div class="goal-weekly-total">
-              <dt><span class="goal-weekly-sign" aria-hidden="true">=</span> 주간 예상 총수익</dt><dd id="goal-weekly-total" aria-live="polite">—</dd>
-            </div>
-          </dl>
+          <a class="goal-diary-link" href="#goal-diary-title">일지에 수익 기록하기</a>
           <details class="ux-details goal-method">
-            <summary>계산 기준</summary>
+            <summary>수익 내역과 계산 기준</summary>
+            <dl class="goal-breakdown">
+              <div><dt>현재 보유 메소</dt><dd id="goal-current-balance">—</dd></div>
+              <div><dt>주간 사냥 수익</dt><dd id="goal-weekly-hunt">—</dd></div>
+              <div>
+                <dt>주간 보스 수익</dt><dd id="goal-boss-income">—</dd>
+                <dd class="goal-breakdown-note ux-hint"><span id="goal-boss-source"></span> <a href="boss_income_calc.html" target="_blank" rel="noopener">보스 수익 정산 (새 탭)</a></dd>
+              </div>
+              <div><dt>사냥하는 날의 예상 수익</dt><dd id="goal-daily-income">—</dd></div>
+              <div>
+                <dt>30분 사냥 예상 수익</dt><dd id="goal-session-income">—</dd>
+                <dd class="goal-breakdown-note ux-hint" id="goal-effective-rates" hidden></dd>
+                <dd class="goal-breakdown-note ux-hint" id="goal-fragment-income" hidden></dd>
+              </div>
+            </dl>
+            <h3>계산 기준</h3>
             <ul>
               <li>보스 수익 정산에 저장한 모든 캐릭터의 주간 결정석 예상 수익을 합산합니다. 실제 완료 여부와 월간 보스는 제외합니다.</li>
               <li>프리셋별 추정치는 현재 종합 능력치에 장비 잠재와 어빌리티의 차이를 반영합니다. 그중 선택한 버프와 조각 판매 조건으로 1소재 수익이 가장 큰 조합을 적용합니다. 칭호나 장비 세트 효과 등 다른 변화는 수치를 직접 입력해 반영할 수 있습니다.</li>

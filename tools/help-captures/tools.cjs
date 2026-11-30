@@ -187,7 +187,7 @@ const recipes = {
       await shot('goal', ['.field:has(#goal-amount)'], { crop: ['.field:has(#goal-balance)'] });
       await fill(page, [['#goal-sessions', '1.5'], ['#goal-hunt-days', '3'], ['#goal-drop', '200'], ['#goal-meso', '100']]);
       await shot('schedule', ['.goal-schedule']);
-      await shot('result', ['.goal-arrival', '.goal-weekly-total'], { crop: ['#goal-result-title', '.goal-weekly'] });
+      await shot('result', ['.goal-arrival', '.goal-summary'], { crop: ['#goal-result-title', '.goal-method summary'] });
       await fill(page, [['#goal-diary-income', '95000000'], ['#goal-diary-sessions', '1.5']]);
       await shot('diary', ['#goal-diary-form button'], { crop: ['#goal-diary-form .goal-fields'] });
     }

@@ -589,10 +589,10 @@
     "image": "capture-guide/meso_goal/result.png",
     "highlights": [
       ".goal-arrival",
-      ".goal-weekly-total"
+      ".goal-summary"
     ],
     "width": 659,
-    "height": 968,
+    "height": 593,
     "viewport": {
       "width": 500,
       "height": 900

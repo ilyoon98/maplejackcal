@@ -142,13 +142,15 @@
       + (sell ? ', 조각 개당 ' + money(settings.fragmentPrice ?? HuntingIncome.defaults.fragmentPrice) : '') + ' 기준.';
     field('weekly-hunt').textContent = money(weeklyHunt);
     field('weekly-total').textContent = money(weeklyTotal);
-    let basis;
-    if (huntDays === null) basis = '주간 사냥 일수를 입력하세요.';
-    else if (huntDays === 0) basis = '주 0일 사냥';
-    else if (sessions === null) basis = '하루 소재 횟수를 입력하세요.';
-    else if (weeklyHunt === null) basis = '아획과 메획을 입력하거나 불러오세요.';
-    else basis = '하루 ' + number.format(sessions) + '소재 × 주 ' + number.format(huntDays) + '일';
-    field('weekly-basis').textContent = basis;
+    let basis = '';
+    if (days > 0 && weeklyHunt > 0) {
+      basis = '하루 ' + number.format(sessions * 30) + '분씩 주 ' + number.format(huntDays) + '일 사냥';
+      if (bosses.meso > 0) basis += '하고 7일마다 보스 수익을 더해요.';
+      else basis += '하는 기준이에요.';
+    } else if (days > 0 && weeklyHunt === 0) {
+      basis = '7일마다 들어오는 보스 수익을 기준으로 계산했어요.';
+    }
+    setNote('weekly-basis', basis);
     field('boss-income').textContent = money(bosses.meso);
     field('boss-source').textContent = bosses.characterCount
       ? number.format(bosses.characterCount) + '캐릭터의 저장된 주간 보스 기준.' : '저장된 주간 보스가 없어 0 메소로 계산합니다.';
@@ -170,7 +172,9 @@
     if (target === null) arrival = '목표 금액을 입력하세요.';
     else if (balance === null) arrival = '현재 보유 메소를 확인하세요.';
     else if (days === 0) arrival = '이미 목표 메소를 모았어요.';
-    else if (weeklyTotal === null) arrival = basis;
+    else if (huntDays === null) arrival = '주간 사냥 일수를 입력하세요.';
+    else if (weeklyTotal === null && sessions === null) arrival = '하루 소재 횟수를 입력하세요.';
+    else if (weeklyTotal === null) arrival = '아획과 메획을 입력하거나 불러오세요.';
     else if (days === null) arrival = '사냥 수입 또는 주간 보스 수익을 설정하세요.';
     else {
       const date = new Date(Date.now() + days * day);
@@ -179,7 +183,6 @@
     }
     field('days').textContent = days === null ? '—' : number.format(days);
     field('days-unit').hidden = days === null;
-    setNote('weeks', days === null ? '' : number.format(Math.floor(days / daysPerWeek)) + '주 ' + number.format(days % daysPerWeek) + '일');
     field('arrival').textContent = arrival;
     const presetLabel = best ? (best.gear ? '장비 ' + best.gear + '번' : '현재 장비') + ', '
       + (best.ability ? '어빌리티 ' + best.ability + '번' : '현재 어빌리티') + ' 기준 추정' : '조회 당시 종합 능력치';

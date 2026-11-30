@@ -1315,10 +1315,10 @@ window.SiteHelpData = {
       {
         "title": "달성일과 수익 확인하기",
         "image": "capture-guide/meso_goal/result.png",
-        "text": "달성일과 주간 합계를 보세요.",
-        "alt": "예상 달성일까지 남은 기간과 사냥 및 보스의 주간 합계",
+        "text": "더 모을 메소를 보세요.",
+        "alt": "예상 달성일, 더 모을 메소, 주간 예상 수익이 표시된 결과 카드",
         "width": 659,
-        "height": 968
+        "height": 593
       },
       {
         "title": "실제 수익 기록하기",

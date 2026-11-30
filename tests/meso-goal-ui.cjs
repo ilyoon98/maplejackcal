@@ -105,11 +105,13 @@ async function main() {
       localStorage.setItem('boss_income_state', JSON.stringify(bossPlan));
       localStorage.setItem('hunting.settings.v1', JSON.stringify(hunting));
     }, { bossPlan, hunting });
-    await goal('boss-income').filter({ hasText: '8억 1750만 메소' }).waitFor();
+    await goal('weekly-total').filter({ hasText: '8억 1750만 메소' }).waitFor();
+    await read('boss-income', '8억 1750만 메소');
     await read('weekly-hunt', '0 메소');
     await read('weekly-total', '8억 1750만 메소');
     await read('days', '7');
     await read('arrival', '2026년 12월 6일 달성 예상');
+    await read('weekly-basis', '7일마다 들어오는 보스 수익을 기준으로 계산했어요.');
     await source.reload();
     assert.equal(await source.locator('#sumWeekly').textContent(), '8억 1,750만');
 
@@ -154,17 +156,26 @@ async function main() {
 
     await goal('sessions').fill('1.5');
     await read('daily-income', '3510만 메소');
-    await read('weekly-basis', '하루 1.5소재 × 주 7일');
+    await read('weekly-basis', '하루 45분씩 주 7일 사냥하고 7일마다 보스 수익을 더해요.');
     await read('weekly-hunt', '2억 4570만 메소');
     await read('weekly-total', '10억 6320만 메소');
-    assert.deepEqual(await page.locator('.goal-weekly-sign').allTextContents(), ['+', '=']);
+    const breakdown = page.getByText('수익 내역과 계산 기준', { exact: true });
+    assert.equal(await goal('remaining').isVisible(), true);
+    assert.equal(await goal('weekly-total').isVisible(), true);
+    assert.equal(await goal('boss-income').isVisible(), false);
+    await breakdown.press('Enter');
+    assert.equal(await goal('boss-income').isVisible(), true);
+    await breakdown.press('Space');
+    assert.equal(await goal('boss-income').isVisible(), false);
+    await page.getByRole('link', { name: '일지에 수익 기록하기' }).press('Enter');
+    assert.equal(await goal('diary-title').evaluate(title => title === document.activeElement), true);
     await read('days', '3');
     await goal('hunt-days').fill('8');
     assert.equal(await goal('hunt-days').getAttribute('aria-invalid'), 'true');
     await read('weekly-total', '—');
     await read('days', '—');
     await goal('hunt-days').fill('3');
-    await read('weekly-basis', '하루 1.5소재 × 주 3일');
+    await read('weekly-basis', '하루 45분씩 주 3일 사냥하고 7일마다 보스 수익을 더해요.');
     await read('daily-income', '3510만 메소');
     await read('weekly-hunt', '1억 530만 메소');
     await read('weekly-total', '9억 2280만 메소');
@@ -182,7 +193,6 @@ async function main() {
     await goal('hunt-days').fill('7');
     await goal('amount').fill('10.63200001');
     await read('days', '8');
-    await read('weeks', '1주 1일');
     await goal('balance').fill('1063200001');
     await read('days', '0');
     await goal('balance').fill('0');
@@ -214,7 +224,6 @@ async function main() {
     await save.press('Enter');
     await read('current-balance', '5000만 메소');
     await read('days', '7');
-    await read('weeks', '1주 0일');
     await read('arrival', '2026년 12월 6일 달성 예상');
     assert.equal(await goal('balance').inputValue(), '0');
     await page.reload();
@@ -230,6 +239,7 @@ async function main() {
 
     for (const width of [1280, 390, 320]) {
       await page.setViewportSize({ width, height: 900 });
+      await breakdown.press('Enter');
       for (const fontSize of ['100%', '200%']) {
         await page.locator('html').evaluate((html, size) => { html.style.fontSize = size; }, fontSize);
         assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true,
@@ -242,6 +252,7 @@ async function main() {
             '일지 버튼이 결과 이동 버튼에 가려지지 않음 (' + width + 'px, ' + fontSize + ', ' + buttonBottom + ' / ' + dockTop + ')');
         }
       }
+      await breakdown.press('Enter');
       await page.locator('html').evaluate(html => { html.style.fontSize = ''; });
       if (width <= 960) {
         await page.getByRole('button', { name: /결과 보기/ }).press('Enter');
