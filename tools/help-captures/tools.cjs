@@ -42,7 +42,6 @@ const recipes = {
         crop: ['#nicknameArchiveListStatus', page.locator('#nicknameArchiveNames li').nth(9)]
       });
       await page.locator('#nicknameArchiveTerm').fill('ㅅㅎ');
-      await page.getByRole('button', { name: '검색', exact: true }).click();
       await page.getByText('슬희', { exact: true }).waitFor();
       await shot('archive-search', ['#nicknameArchiveSearch', '#nicknameArchiveNames li']);
       await page.locator('#nicknameSearchTab').click();

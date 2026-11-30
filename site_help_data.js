@@ -978,7 +978,7 @@ window.SiteHelpData = {
           {
             "title": "후보 검색하기",
             "image": "capture-guide/nickname_lookup/archive-search.png",
-            "text": "이름이나 초성으로 검색하세요.",
+            "text": "이름이나 초성을 입력하세요.",
             "alt": "초성 ㅅㅎ을 검색해 슬희를 찾은 화면",
             "width": 617,
             "height": 263

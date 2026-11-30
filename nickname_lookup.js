@@ -30,6 +30,7 @@
   let archivePage = 1;
   let archiveRequest;
   let archiveSearchRequest;
+  let archiveSearchTimer;
   let archiveTerm = '';
   let archiveCursor = '';
   let batch = JsonStorage.local.read(storageKey);
@@ -365,17 +366,10 @@
     archiveSearchRequest?.abort();
     const request = new AbortController();
     archiveSearchRequest = request;
-    archiveTerm = term;
     const list = get('ArchiveNames');
     const listStatus = get('ArchiveListStatus');
     const more = get('ArchiveMore');
-    if (!cursor) {
-      archiveCursor = '';
-      list.replaceChildren();
-      get('ArchivePages').hidden = true;
-      more.hidden = true;
-    }
-    get('ArchiveClear').hidden = false;
+    more.textContent = '더 찾기';
     listStatus.textContent = '빈 닉네임을 검색하는 중…';
     more.disabled = true;
     try {
@@ -396,23 +390,39 @@
       more.hidden = !archiveCursor;
     } catch {
       if (request.signal.aborted) return;
-      listStatus.textContent = '검색 결과를 불러오지 못했습니다. 다시 시도하세요.';
+      listStatus.textContent = '검색 결과를 불러오지 못했습니다.';
+      more.textContent = '다시 시도';
+      more.hidden = false;
     } finally {
       if (!request.signal.aborted) more.disabled = false;
     }
   }
 
-  function clearArchiveSearch() {
-    archiveSearchRequest?.abort();
-    archiveTerm = '';
-    archiveCursor = '';
-    get('ArchiveTerm').value = '';
-    clearError(get('ArchiveTerm'), 'ArchiveError');
-    get('ArchiveTerm').focus();
-    get('ArchiveClear').hidden = true;
-    get('ArchiveMore').hidden = true;
-    get('ArchiveNames').replaceChildren();
-    void loadArchive(1);
+  function updateArchiveSearch(event) {
+    const field = get('ArchiveTerm');
+    const term = core.normalize(field.value);
+    const changed = term !== archiveTerm;
+    const listStatus = get('ArchiveListStatus');
+    clearError(field, 'ArchiveError');
+    if (changed) {
+      clearTimeout(archiveSearchTimer);
+      archiveSearchRequest?.abort();
+      archiveTerm = term;
+      archiveCursor = '';
+      get('ArchiveClear').hidden = !term;
+      get('ArchiveMore').hidden = true;
+      get('ArchivePages').hidden = true;
+      get('ArchiveNames').replaceChildren();
+      listStatus.textContent = '';
+    }
+    if (!term) {
+      if (changed) void loadArchive(1);
+    } else if (!core.candidateMatcher(term)) {
+      if (!event?.isComposing) inputError(field, 'ArchiveError', '한글이나 초성을 한두 글자 입력하세요.');
+    } else if (changed) {
+      listStatus.textContent = '빈 닉네임을 검색하는 중…';
+      archiveSearchTimer = setTimeout(() => void findArchive(term), 150);
+    }
   }
 
   function pendingRandom() {
@@ -633,28 +643,16 @@
     });
   });
   pageNavigation(get('ArchivePages'), loadArchive);
-  get('ArchiveSearch').addEventListener('submit', event => {
-    event.preventDefault();
+  get('ArchiveTerm').addEventListener('input', updateArchiveSearch);
+  get('ArchiveTerm').addEventListener('compositionend', updateArchiveSearch);
+  get('ArchiveClear').addEventListener('click', () => {
     const field = get('ArchiveTerm');
-    const term = core.normalize(field.value);
-    if (!term) {
-      if (archiveTerm) clearArchiveSearch();
-      return;
-    }
-    if (!core.candidateMatcher(term)) {
-      inputError(field, 'ArchiveError', '한글이나 초성을 한두 글자 입력하세요.');
-      field.focus();
-      return;
-    }
-    void findArchive(term);
+    field.value = '';
+    field.focus();
+    updateArchiveSearch();
   });
-  get('ArchiveTerm').addEventListener('input', event => {
-    clearError(event.target, 'ArchiveError');
-    if (!event.isComposing && !event.target.value && archiveTerm) clearArchiveSearch();
-  });
-  get('ArchiveClear').addEventListener('click', clearArchiveSearch);
   get('ArchiveMore').addEventListener('click', () => {
-    if (archiveCursor) void findArchive(archiveTerm, archiveCursor);
+    void findArchive(archiveTerm, archiveCursor);
   });
   for (const list of [get('Rows'), get('ArchiveNames')]) {
     list.addEventListener('click', async event => {

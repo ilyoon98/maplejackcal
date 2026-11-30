@@ -122,14 +122,13 @@
 
       <section class="card nickname-card" id="nicknameArchivePanel" role="tabpanel" aria-labelledby="nicknameArchiveTab" hidden>
         <p class="ux-hint">조회에서 찾지 못한 이름이에요. 사용 가능 여부는 게임에서 확인하세요.</p>
-        <form class="nickname-archive-search nickname-actions" id="nicknameArchiveSearch" role="search" aria-label="빈 닉네임 검색" novalidate>
+        <div class="nickname-archive-search nickname-actions" id="nicknameArchiveSearch" role="search" aria-label="빈 닉네임 검색">
           <div class="field nickname-field">
             <label for="nicknameArchiveTerm">후보 검색</label>
             <input id="nicknameArchiveTerm" type="search" placeholder="슬희, ㅅㅎ, 스" autocomplete="off" spellcheck="false" aria-describedby="nicknameArchiveError">
           </div>
-          <button type="submit" class="primary">검색</button>
-          <button type="button" class="ux-button" id="nicknameArchiveClear" hidden>검색 초기화</button>
-        </form>
+          <button type="button" class="ux-button" id="nicknameArchiveClear" hidden>지우기</button>
+        </div>
         <p id="nicknameArchiveError" class="nickname-error" hidden></p>
         <p id="nicknameArchiveListStatus" class="ux-hint" role="status" tabindex="-1"></p>
         <nav class="nickname-pagination" id="nicknameArchivePages" aria-label="빈 닉네임 페이지" hidden>
