@@ -34,7 +34,7 @@ const server = http.createServer((req, res) => {
     });
     return;
   }
-  if (['/api/scouter','/api/boss-rates','/api/boss-parties','/api/accessory-market','/api/nickname-check'].includes(rel)) {
+  if (['/api/scouter','/api/boss-rates','/api/boss-parties','/api/accessory-market','/api/nickname-check','/api/maple-events'].includes(rel)) {
     Promise.resolve(require('..' + rel + '.js')(req, res)).catch(() => {
       if (!res.headersSent) res.writeHead(500, { 'Content-Type': 'application/json' });
       if (!res.writableEnded) res.end(JSON.stringify({ error: { code: 'SCOUTER_UNAVAILABLE' } }));

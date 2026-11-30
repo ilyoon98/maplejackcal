@@ -81,17 +81,18 @@ function createHandler(env = process.env, fetchImpl = fetch, makeStore = createN
 
     const api = new NexonApi(fetchImpl, () => apiKey);
     const { results, issue, ratePauseMs } = await check(api, reservation.names);
-    let cacheFailed = false;
+    let saved = new Set();
     try {
-      await store.complete(reservation.owner, results, ratePauseMs);
-    } catch {
-      cacheFailed = true;
+      saved = await store.complete(reservation.owner, results, ratePauseMs);
+    } catch {}
+    for (const result of results) {
+      if (result.state !== 'error') result.saved = saved.has(result.name);
     }
     return reply(200, {
       results: [...reservation.cached, ...results],
       waitMs: Math.max(0, reservation.waitMs - (Date.now() - startedAt)),
       issue,
-      cacheFailed
+      cacheFailed: results.some(result => result.saved === false)
     });
   };
 }

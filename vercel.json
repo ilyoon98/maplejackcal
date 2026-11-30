@@ -9,6 +9,9 @@
     },
     "api/nickname-check.js": {
       "maxDuration": 30
+    },
+    "api/maple-events.js": {
+      "maxDuration": 30
     }
   }
 }

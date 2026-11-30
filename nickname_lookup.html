@@ -26,7 +26,7 @@
     <main class="nickname-page">
       <header>
         <h1>두 글자 닉네임 찾기</h1>
-        <p>한글 두 글자 조합을 둘러보고 넥슨 API에서 조회되지 않은 후보를 찾아보세요.</p>
+        <p>한글 두 글자 닉네임을 100개씩 뽑고 넥슨에서 찾지 못한 후보를 확인하세요.</p>
       </header>
 
       <section class="card nickname-card" aria-labelledby="nicknameQueryTitle">
@@ -36,8 +36,9 @@
             <legend>조회 방식</legend>
             <div class="nickname-actions">
               <label class="nickname-choice"><input type="radio" name="nicknameMode" value="manual" checked> 직접 입력</label>
-              <label class="nickname-choice"><input type="radio" name="nicknameMode" value="range"> 조합 탐색</label>
+              <label class="nickname-choice"><input type="radio" name="nicknameMode" value="range" aria-describedby="nicknameRangeIntro"> 글자 조건으로 찾기</label>
             </div>
+            <p id="nicknameRangeIntro" class="ux-hint">‘달’로 시작하거나 ‘빛’으로 끝나는 이름만 찾을 때 쓰세요.</p>
             <div id="nicknameManual" class="field nickname-field">
               <label for="nicknameNames">닉네임</label>
               <textarea id="nicknameNames" rows="3" placeholder="단풍, 달빛, 여울" autocomplete="off" spellcheck="false" aria-describedby="nicknameNamesHint nicknameNamesError"></textarea>
@@ -56,7 +57,7 @@
                 </div>
                 <label class="nickname-choice"><input id="nicknameNoFinal" type="checkbox"> 두 글자 모두 받침 없음</label>
               </div>
-              <p id="nicknameRangeHint" class="ux-hint">글자를 비워 두면 그 자리에 들어갈 모든 음절을 조합합니다.</p>
+              <p id="nicknameRangeHint" class="ux-hint">빈자리는 가능한 한글 음절로 채웁니다. 조회 버튼을 누르면 현재 페이지의 최대 100개를 확인합니다.</p>
               <p id="nicknameRangeError" class="nickname-error" hidden></p>
               <p id="nicknameRangeSummary"></p>
               <div class="nickname-actions nickname-pagination" id="nicknamePagination" hidden>
@@ -75,10 +76,10 @@
               </details>
             </div>
           </fieldset>
-          <div class="nickname-key">공용 API 키로 우선 조회합니다. <a href="index.html#apiKey">개인 API 키 설정</a></div>
+          <p class="nickname-key">공용 서버로 조회합니다. <a id="nicknameKeyLink" href="index.html#apiKey" hidden>개인 API 키 설정</a></p>
           <div class="nickname-actions">
-            <button type="submit" class="primary" id="nicknameSubmit">닉네임 조회</button>
-            <button type="button" class="ux-button" id="nicknameRandom" aria-controls="nicknameResult">랜덤 100개 만들고 조회</button>
+            <button type="button" class="primary" id="nicknameRandom" aria-controls="nicknameResult">랜덤 100개 만들고 조회</button>
+            <button type="submit" class="ux-button" id="nicknameSubmit">입력한 닉네임 조회</button>
             <button type="button" class="ux-button" id="nicknameStop" hidden>조회 중단</button>
           </div>
           <p id="nicknameStatus" class="nickname-status" role="status"></p>
@@ -90,18 +91,22 @@
         <p id="nicknameResultEmpty">닉네임을 조회하면 확인된 결과를 여기에 표시합니다.</p>
         <div id="nicknameResult" class="nickname-result" hidden>
           <dl class="nickname-counts" id="nicknameCounts">
-            <div class="nickname-count-detail"><dt>이미 사용 중</dt><dd><strong id="nicknameFoundCount">0</strong>개</dd></div>
             <div><dt>API에서 찾지 못함</dt><dd><strong id="nicknameMissingCount">0</strong>개</dd></div>
-            <div class="nickname-count-detail"><dt>미확인</dt><dd><strong id="nicknamePendingCount">0</strong>개</dd></div>
+            <div><dt>이미 사용 중</dt><dd><strong id="nicknameFoundCount">0</strong>개</dd></div>
+            <div><dt>미확인</dt><dd><strong id="nicknamePendingCount">0</strong>개</dd></div>
           </dl>
           <p class="ux-hint" id="nicknameResultScope"></p>
           <progress id="nicknameProgress" aria-label="닉네임 조회 진행률" hidden></progress>
+          <p class="ux-hint" id="nicknameCurrent" hidden></p>
+          <p class="ux-hint" id="nicknameServerSummary" hidden></p>
           <div class="nickname-actions nickname-result-actions">
             <div class="field nickname-field" id="nicknameFilterField">
               <label for="nicknameResultFilter">결과 표시</label>
               <select id="nicknameResultFilter">
                 <option value="all">전체 결과</option>
                 <option value="missing">API에서 못 찾은 이름만</option>
+                <option value="found">API에서 찾은 이름만</option>
+                <option value="pending">미확인 이름만</option>
               </select>
             </div>
             <button type="button" class="ux-button" id="nicknameCopy" hidden>API에서 못 찾은 이름 복사</button>

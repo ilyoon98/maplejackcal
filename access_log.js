@@ -155,8 +155,12 @@
   // ---------- 이벤트 (모아 둔 지난 이벤트 + API의 진행 중 이벤트) ----------
   var allEvents = (window.MapleEventHistory || []).slice(), apiEventsLoaded = null;
   function loadApiEvents() {
-    if (!apiEventsLoaded && NexonKey.has()) {
-      apiEventsLoaded = api('/notice-event', {}).then(function (body) {
+    if (!apiEventsLoaded) {
+      var events = NexonKey.has() ? api('/notice-event', {}) : fetch('/api/maple-events').then(function (response) {
+        if (!response.ok) throw new Error('EVENTS_UNAVAILABLE');
+        return response.json();
+      });
+      apiEventsLoaded = events.then(function (body) {
         allEvents = allEvents.concat(A.eventsFromApi(body && body.event_notice));
         if (preset === 'event') setPreset('event');
         if (view && !$('accessResult').hidden) { view.events = A.majorUpdates(allEvents, view.from, view.to); render(); }

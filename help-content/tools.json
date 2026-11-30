@@ -14,7 +14,7 @@
             "title": "닉네임 조회하기",
             "image": "capture-guide/nickname_lookup/direct-lookup.png",
             "text": "입력한 닉네임을 조회하세요.",
-            "alt": "넥슨 API 키 설정 링크와 닉네임 조회 버튼"
+            "alt": "공용 서버 조회 안내와 입력한 닉네임 조회 버튼"
           },
           {
             "title": "닉네임 상태 확인하기",
@@ -31,18 +31,18 @@
             "title": "랜덤 후보 조회하기",
             "image": "capture-guide/nickname_lookup/random-lookup.png",
             "text": "랜덤 100개 만들고 조회를 누르세요.",
-            "alt": "닉네임 조회 옆의 랜덤 100개 만들고 조회 버튼"
+            "alt": "입력한 닉네임 조회 옆의 랜덤 100개 만들고 조회 버튼"
           },
           {
             "title": "찾은 후보 확인하기",
             "image": "capture-guide/nickname_lookup/random-result.png",
             "text": "후보를 복사해 게임에서 확인하세요.",
-            "alt": "API에서 찾지 못한 랜덤 후보 두 개와 복사 버튼"
+            "alt": "서버 저장 건수와 API에서 찾지 못한 랜덤 후보 두 개"
           }
         ]
       },
       {
-        "label": "조합 탐색",
+        "label": "글자 조건으로 찾기",
         "steps": [
           {
             "title": "첫 글자와 끝 글자 고르기",

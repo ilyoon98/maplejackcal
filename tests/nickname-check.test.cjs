@@ -25,6 +25,7 @@ test('공용 기록을 재사용하고 서버 키로 확인한 결과에서 식�
     async complete(owner, results) {
       assert.equal(owner, 'operation');
       for (const { name, state, checkedAt } of results) cache.set(name, { state, checkedAt });
+      return new Set(results.map(result => result.name));
     }
   };
   const calls = [];
@@ -44,6 +45,7 @@ test('공용 기록을 재사용하고 서버 키로 확인한 결과에서 식�
     ['다라', 'found'], ['가나', 'missing'], ['마바', 'found']
   ]);
   assert.doesNotMatch(JSON.stringify(first.body), /server-test-key|test-ocid/);
+  assert.ok(first.body.results.filter(result => !result.cached).every(result => result.saved));
   assert.doesNotMatch(JSON.stringify([...cache]), /server-test-key|test-ocid/);
   const again = await request(handler, ['가나', '다라', '마바']);
   assert.ok(again.body.results.every(result => result.cached));
@@ -57,6 +59,7 @@ test('한도에 걸린 후보는 미조회로 처리하지 않고 넥슨 재시�
       assert.equal(owner, 'one');
       assert.deepEqual(results, [{ name: '가나', state: 'error' }]);
       assert.equal(ratePauseMs, 7000);
+      return new Set();
     }
   };
   const handler = createHandler({ NICKNAME_NEXON_API_KEY: 'test-key' }, async () =>

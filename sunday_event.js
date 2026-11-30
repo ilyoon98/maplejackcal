@@ -344,20 +344,26 @@
       }
 
       var apiKey = readApiKey(win);
-      if (!apiKey) {
+      if (!apiKey && !isWithinDisplayWindow(now)) {
         present(null, now);
         return;
       }
 
       inFlight = true;
       try {
-        var response = await win.fetch(API_URL, { headers: { 'x-nxopen-api-key': apiKey } });
+        var response = apiKey
+          ? await win.fetch(API_URL, { headers: { 'x-nxopen-api-key': apiKey } })
+          : await win.fetch('/api/maple-events');
         if (!response.ok) throw new Error('Nexon API ' + response.status);
         var data = await response.json();
         var event = safeEvent(selectEvent(data.event_notice, bucket, Date.now()));
         var detailFailed = false;
         if (event) {
-          try { await addDetail(event, apiKey); }
+          try {
+            if (apiKey) await addDetail(event, apiKey);
+            else if (data.sunday_event?.notice_id === event.notice_id) event.image_urls = data.sunday_event.image_urls;
+            else detailFailed = true;
+          }
           catch (detailError) { detailFailed = true; }
         }
         var value = event

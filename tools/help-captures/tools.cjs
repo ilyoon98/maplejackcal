@@ -16,7 +16,7 @@ const recipes = {
     async prepare(page) {
       await page.clock.setFixedTime(new Date('2026-11-29T03:00:00Z'));
       await page.route('**/api/nickname-check', route => route.fulfill({ json: {
-        results: route.request().postDataJSON().names.map(name => ({ name, state: name === '예시' ? 'found' : 'missing' }))
+        results: route.request().postDataJSON().names.map(name => ({ name, state: name === '예시' ? 'found' : 'missing', saved: true }))
       } }));
     },
     async capture(page, shot) {
@@ -27,7 +27,7 @@ const recipes = {
       await page.locator('#nicknameSubmit').click();
       await page.waitForFunction(() => document.querySelector('#nicknameStatus').textContent.includes('조회 완료'));
       await shot('direct-result', ['#nicknameRows li[data-state="found"]', '#nicknameRows li[data-state="missing"]']);
-      await page.getByRole('radio', { name: '조합 탐색' }).check();
+      await page.getByRole('radio', { name: '글자 조건으로 찾기' }).check();
       await page.locator('#nicknameFirst').fill('가');
       await shot('range', ['.nickname-filters'], { crop: ['#nicknameRangeHint'] });
       await shot('range-lookup', ['#nicknamePagination', '#nicknameSubmit'], { crop: ['#nicknameRangeSummary'], order: true });
@@ -38,12 +38,13 @@ const recipes = {
       await page.getByRole('radio', { name: '직접 입력' }).check();
       let randomRequests = 0;
       await page.route('**/api/nickname-check', route => route.fulfill({ json: {
-        results: route.request().postDataJSON().names.map(name => ({ name, state: ++randomRequests <= 98 ? 'found' : 'missing' }))
+        results: route.request().postDataJSON().names.map(name => ({ name, state: ++randomRequests <= 98 ? 'found' : 'missing', saved: true }))
       } }));
       await shot('random-lookup', ['#nicknameRandom'], { crop: ['#nicknameSubmit', '.nickname-key'] });
       await page.locator('#nicknameRandom').click();
       await page.waitForFunction(() => document.querySelector('#nicknameStatus').textContent.includes('조회 완료'));
-      await shot('random-result', ['#nicknameRows', '#nicknameCopy'], { crop: ['#nicknameCounts'] });
+      await page.locator('#nicknameResultFilter').selectOption('missing');
+      await shot('random-result', ['#nicknameRows', '#nicknameCopy'], { crop: ['#nicknameCounts', '#nicknameServerSummary'] });
     }
   },
   'boss_income_calc.html': {

@@ -965,13 +965,13 @@ window.SiteHelpData = {
             "text": "조회할 한글 두 글자 이름을 입력하세요.",
             "alt": "예시 닉네임 두 개가 담긴 입력칸",
             "width": 617,
-            "height": 218
+            "height": 216
           },
           {
             "title": "닉네임 조회하기",
             "image": "capture-guide/nickname_lookup/direct-lookup.png",
             "text": "입력한 닉네임을 조회하세요.",
-            "alt": "넥슨 API 키 설정 링크와 닉네임 조회 버튼",
+            "alt": "공용 서버 조회 안내와 입력한 닉네임 조회 버튼",
             "width": 617,
             "height": 141
           },
@@ -981,7 +981,7 @@ window.SiteHelpData = {
             "text": "닉네임 아래의 상태를 확인하세요.",
             "alt": "이미 사용 중과 API에서 찾지 못함으로 표시된 예시 닉네임",
             "width": 617,
-            "height": 137
+            "height": 174
           }
         ]
       },
@@ -992,7 +992,7 @@ window.SiteHelpData = {
             "title": "랜덤 후보 조회하기",
             "image": "capture-guide/nickname_lookup/random-lookup.png",
             "text": "랜덤 100개 만들고 조회를 누르세요.",
-            "alt": "닉네임 조회 옆의 랜덤 100개 만들고 조회 버튼",
+            "alt": "입력한 닉네임 조회 옆의 랜덤 100개 만들고 조회 버튼",
             "width": 617,
             "height": 141
           },
@@ -1000,14 +1000,14 @@ window.SiteHelpData = {
             "title": "찾은 후보 확인하기",
             "image": "capture-guide/nickname_lookup/random-result.png",
             "text": "후보를 복사해 게임에서 확인하세요.",
-            "alt": "API에서 찾지 못한 랜덤 후보 두 개와 복사 버튼",
+            "alt": "서버 저장 건수와 API에서 찾지 못한 랜덤 후보 두 개",
             "width": 617,
-            "height": 413
+            "height": 749
           }
         ]
       },
       {
-        "label": "조합 탐색",
+        "label": "글자 조건으로 찾기",
         "steps": [
           {
             "title": "첫 글자와 끝 글자 고르기",
@@ -1015,7 +1015,7 @@ window.SiteHelpData = {
             "text": "글자를 비우면 모든 음절을 조합합니다.",
             "alt": "첫 글자와 끝 글자 입력칸과 받침 조건",
             "width": 617,
-            "height": 263
+            "height": 294
           },
           {
             "title": "페이지 고르고 조회하기",
@@ -1031,7 +1031,7 @@ window.SiteHelpData = {
             "text": "후보를 복사해 게임에서 확인하세요.",
             "alt": "조합 탐색에서 조회한 예시 닉네임의 결과",
             "width": 447,
-            "height": 308
+            "height": 414
           }
         ]
       }

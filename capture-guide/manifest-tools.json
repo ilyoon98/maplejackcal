@@ -620,7 +620,7 @@
       "#nicknameNames"
     ],
     "width": 617,
-    "height": 218,
+    "height": 216,
     "viewport": {
       "width": 472,
       "height": 1000
@@ -649,7 +649,7 @@
       "#nicknameRows li[data-state=\"missing\"]"
     ],
     "width": 617,
-    "height": 137,
+    "height": 174,
     "viewport": {
       "width": 472,
       "height": 1000
@@ -663,7 +663,7 @@
       ".nickname-filters"
     ],
     "width": 617,
-    "height": 263,
+    "height": 294,
     "viewport": {
       "width": 472,
       "height": 1000
@@ -693,7 +693,7 @@
       "#nicknameCopy"
     ],
     "width": 447,
-    "height": 308,
+    "height": 414,
     "viewport": {
       "width": 472,
       "height": 1000
@@ -722,7 +722,7 @@
       "#nicknameCopy"
     ],
     "width": 617,
-    "height": 413,
+    "height": 749,
     "viewport": {
       "width": 472,
       "height": 1000

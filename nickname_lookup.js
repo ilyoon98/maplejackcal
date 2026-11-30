@@ -19,6 +19,7 @@
   let page = 1;
   let range;
   let controller;
+  let checking = [];
   let cooldown = 0;
   let saved = true;
   let batch = JsonStorage.local.read(storageKey);
@@ -114,7 +115,8 @@
     get('Manual').hidden = !manual;
     get('Range').hidden = manual;
     get('Submit').disabled = Boolean(controller);
-    get('Submit').textContent = controller && !randomActive ? '조회 중…' : '닉네임 조회';
+    get('Submit').textContent = controller && !randomActive ? '조회 중…' : manual ? '입력한 닉네임 조회' : '이 페이지 조회';
+    get('Submit').className = manual ? 'ux-button' : 'primary';
     get('Random').hidden = !manual;
     get('Random').disabled = Boolean(controller);
     get('Random').textContent = randomActive ? '랜덤 조회 중…' : pendingRandom() ? '남은 랜덤 후보 조회' : '랜덤 100개 만들고 조회';
@@ -131,45 +133,64 @@
     const found = results.filter(value => value === 'found').length;
     const checked = missing + found;
     get('Result').classList.toggle('is-single', single);
-    get('Result').classList.toggle('is-random', Boolean(random));
     get('Counts').hidden = single;
-    get('FilterField').hidden = single || Boolean(random);
+    get('FilterField').hidden = single;
     get('MissingCount').textContent = missing;
     get('FoundCount').textContent = found;
     get('PendingCount').textContent = names.length - checked;
-    const origin = batch.range ? `조합 탐색 ${number.format(batch.range.page)}페이지` : '직접 입력';
+    const origin = batch.range ? `글자 조건 ${number.format(batch.range.page)}페이지` : '직접 입력';
     const time = batch.updatedAt ? `마지막 응답 ${date.format(batch.updatedAt)} (한국 시간).` : '';
     const saveNote = batch.restored ? ' 브라우저에 저장된 결과입니다.' : '';
     const progress = `${checked} / ${names.length}개 확인.`;
     const scope = random ? `랜덤 조회. ${progress} ${time}` : single ? time
       : `${origin}. ${names[0]} 외 ${names.length - 1}개. ${progress} ${time}`;
     get('ResultScope').hidden = !scope;
-    const shared = batch.sharedHits ? ` 공용 기록 ${number.format(batch.sharedHits)}개를 재사용했습니다.` : '';
-    get('ResultScope').textContent = scope + saveNote + shared;
+    get('ResultScope').textContent = scope + saveNote;
+    const storage = batch.storage || [];
+    const stored = storage.filter(value => value === 'saved').length;
+    const reused = storage.filter(value => value === 'reused').length;
+    const failed = storage.filter(value => value === 'failed').length;
+    const personal = storage.filter(value => value === 'personal').length;
+    const summary = get('ServerSummary');
+    summary.hidden = !batch.storage;
+    summary.textContent = `공용 서버에 ${stored}개 저장. 저장된 ${reused}개 재사용.` +
+      (failed ? ` 서버 저장 실패 ${failed}개.` : '') +
+      (personal ? ` 개인 키로 조회 ${personal}개.` : '') +
+      ' 캐릭터가 조회된 이름은 24시간, 찾지 못한 이름은 15분 동안 보관합니다.';
     get('Progress').max = names.length;
     get('Progress').value = checked;
     get('Progress').hidden = checked === names.length;
     get('Copy').hidden = missing === 0;
     get('Notice').hidden = missing === 0;
 
-    const showAll = !random && (single || get('ResultFilter').value === 'all');
+    const filter = single ? 'all' : get('ResultFilter').value;
     const rows = names.flatMap((name, index) => {
       const state = results[index] || 'pending';
-      if (!showAll && state !== 'missing') return [];
+      if (filter !== 'all' && state !== filter) return [];
       const row = document.createElement('li');
       row.dataset.state = state;
       const label = document.createElement('strong');
       label.textContent = name;
       const badge = document.createElement('span');
       badge.className = 'nickname-state';
-      badge.textContent = states[state];
+      badge.textContent = state === 'pending' && controller ? checking.includes(name) ? '조회 중' : '조회 대기' : states[state];
       row.append(label, badge);
+      const serverState = storage[index];
+      if (serverState) {
+        const label = document.createElement('small');
+        label.className = 'nickname-server-state';
+        label.dataset.storage = serverState;
+        label.textContent = { saved: '서버에 저장', reused: '공용 기록 재사용', failed: '서버 저장 실패', personal: '개인 키로 조회' }[serverState];
+        row.append(label);
+      }
       return [row];
     });
     if (!single) rows.sort((left, right) => (left.dataset.state !== 'missing') - (right.dataset.state !== 'missing'));
     get('Rows').replaceChildren(...rows);
     get('RowsEmpty').hidden = rows.length > 0;
-    if (random) {
+    if (filter !== 'all') {
+      get('RowsEmpty').textContent = '선택한 상태에 해당하는 닉네임이 없습니다.';
+    } else if (random) {
       get('RowsEmpty').textContent = checked < names.length
         ? '확인한 이름 중 후보가 아직 없습니다.'
         : '이번에 찾은 후보가 없습니다. 랜덤 버튼을 눌러 새로 찾아보세요.';
@@ -219,6 +240,14 @@
       : '호출 제한. 잠시 뒤 다시 조회하세요. 일일 한도에 도달했다면 다음 날 다시 시도하세요.';
   }
 
+  function showChecking(names) {
+    checking = names;
+    const current = get('Current');
+    current.hidden = !names.length;
+    current.textContent = names.length ? '지금 조회 중인 이름 ' + names.join(', ') : '';
+    renderResults();
+  }
+
   function pendingRandom() {
     return batch?.random && Date.now() - batch.startedAt < retentionMs && batch.results.includes(null);
   }
@@ -235,6 +264,7 @@
     while (pending.length) {
       signal.throwIfAborted();
       const candidates = pending.slice(0, core.batchSize);
+      showChecking(candidates);
       const response = await fetch('/api/nickname-check', {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ names: candidates }),
@@ -267,6 +297,7 @@
   async function search(button, read) {
     if (controller) return;
     status('');
+    get('KeyLink').hidden = true;
     const query = read();
     if (!query) return;
     const key = NexonKey.get();
@@ -277,7 +308,7 @@
     const previous = batch?.updatedAt && !resume ? batch : null;
     const previousFilter = get('ResultFilter').value;
     if (!resume) {
-      batch = { ...query, startedAt: Date.now(), updatedAt: null, results: query.names.map(() => null) };
+      batch = { ...query, startedAt: Date.now(), updatedAt: null, results: query.names.map(() => null), storage: query.names.map(() => null) };
       get('ResultFilter').value = 'all';
     }
     if (!previous) saveBatch();
@@ -287,9 +318,11 @@
     const indexes = new Map(batch.names.map((name, index) => [name, index]));
     const remaining = () => batch.names.filter((_, index) => !batch.results[index]);
     const save = results => {
-      for (const { name, state, cached } of results) {
-        batch.results[indexes.get(name)] = state;
-        if (cached) batch.sharedHits = (batch.sharedHits || 0) + 1;
+      batch.storage ||= batch.names.map(() => null);
+      for (const { name, state, cached, saved: serverSaved } of results) {
+        const index = indexes.get(name);
+        batch.results[index] = state;
+        batch.storage[index] = cached ? 'reused' : serverSaved === true ? 'saved' : serverSaved === false ? 'failed' : 'personal';
       }
       batch.updatedAt = Date.now();
       batch.restored = false;
@@ -313,6 +346,7 @@
         for (let i = 0; i < names.length; i++) {
           if (i) await pause(250);
           signal.throwIfAborted();
+          showChecking([names[i]]);
           const requestSignal = AbortSignal.any([signal, AbortSignal.timeout(12000)]);
           const state = await core.lookup(request, names[i], requestSignal);
           signal.throwIfAborted();
@@ -340,6 +374,7 @@
       } else if (error.code === 'rateLimited' || error.code === 'dailyLimit' || error.code === 'sharedBusy') {
         status(`공용 조회 대기. 잠시 뒤 다시 시도하세요. ${retry}`, 'warning');
       } else if (error.code === 'sharedUnavailable') {
+        get('KeyLink').hidden = false;
         status('공용 조회에 연결할 수 없습니다. 다시 시도하거나 API 키 설정에서 개인 키를 등록하세요.', 'warning');
       } else if (['OPENAPI00002', 'OPENAPI00005', 'OPENAPI00006'].includes(error.code)) {
         status('조회 실패. API 키 설정에서 한국 메이플스토리용 키를 확인한 뒤 다시 조회하세요.', 'error');
@@ -349,6 +384,7 @@
     } finally {
       const returnFocus = document.activeElement === get('Stop');
       controller = null;
+      showChecking([]);
       renderControls();
       if (returnFocus) button.focus({ preventScroll: true });
     }
