@@ -4,6 +4,7 @@ const { nickname, nameIndex, totalNames } = require('../nickname_lookup_core.js'
 
 const pageSize = 50;
 const searchScanSize = 500;
+const pageScanSize = 4000;
 const shardSize = 65536;
 const retentionMs = 30 * 86400000;
 
@@ -112,11 +113,15 @@ function createNicknameArchive(command, prefix) {
     return { checked, total: totalNames, missing, page: current, pages, names, importing };
   }
 
-  async function searchCandidates(match, after) {
-    const entries = await command([
-      'EVAL', READ_CANDIDATES, 1, candidates, Date.now() - retentionMs,
-      after?.name ?? '', after?.checkedAt ?? 0, searchScanSize
+  function readCandidates(after, scanSize, cutoff) {
+    return command([
+      'EVAL', READ_CANDIDATES, 1, candidates, cutoff,
+      after?.name ?? '', after?.checkedAt ?? 0, scanSize
     ]);
+  }
+
+  async function searchCandidates(match, after) {
+    const entries = await readCandidates(after, searchScanSize, Date.now() - retentionMs);
     const names = [];
     let cursor = '';
     for (let i = 0; i < entries.length; i += 2) {
@@ -130,7 +135,34 @@ function createNicknameArchive(command, prefix) {
     return { names, cursor };
   }
 
-  return { total, candidates, position, overview, searchCandidates };
+  async function searchCandidatePage(match, requestedPage) {
+    const cutoff = Date.now() - retentionMs;
+    const start = (requestedPage - 1) * pageSize;
+    const names = [];
+    let lastNames = [];
+    let missing = 0;
+    let after;
+    for (;;) {
+      const entries = await readCandidates(after, pageScanSize, cutoff);
+      const end = Math.min(entries.length, 2 * pageScanSize);
+      for (let i = 0; i < end; i += 2) {
+        const name = entries[i];
+        if (after && Number(entries[i + 1]) === after.checkedAt && name >= after.name) continue;
+        if (!match(name)) continue;
+        const entry = { name };
+        if (missing % pageSize === 0) lastNames = [];
+        lastNames.push(entry);
+        if (missing >= start && missing < start + pageSize) names.push(entry);
+        missing++;
+      }
+      if (entries.length <= end) break;
+      after = { name: entries[end - 2], checkedAt: Number(entries[end - 1]) };
+    }
+    const pages = Math.max(1, Math.ceil(missing / pageSize));
+    return { names: requestedPage > pages ? lastNames : names, missing, page: Math.min(requestedPage, pages), pages };
+  }
+
+  return { total, candidates, position, overview, searchCandidates, searchCandidatePage };
 }
 
 module.exports = { createNicknameArchive, RECORD, retentionMs, candidatePageSize: pageSize };

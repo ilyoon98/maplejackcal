@@ -647,10 +647,10 @@
     "image": "capture-guide/nickname_lookup/archive-search.png",
     "highlights": [
       "#nicknameArchiveSearch",
-      "#nicknameArchiveNames li"
+      "#nicknameArchivePages"
     ],
     "width": 617,
-    "height": 263,
+    "height": 341,
     "viewport": {
       "width": 472,
       "height": 1000

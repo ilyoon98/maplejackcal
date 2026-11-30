@@ -17,6 +17,7 @@ async function readBody(req) {
 }
 
 const validName = name => typeof name === 'string' && name.length === 2 && nickname.test(name);
+const validPage = page => Number.isSafeInteger(page) && page >= 1 && page <= Math.ceil(totalNames / candidatePageSize);
 
 async function check(api, names) {
   const get = api.get.bind(api);
@@ -56,15 +57,21 @@ function createHandler(env = process.env, fetchImpl = fetch, makeStore = createN
       if (isSearch) {
         match = candidateMatcher(query.get('search'));
         const cursor = query.get('after');
-        if (!match || query.size !== (cursor === null ? 1 : 2)) return reply(400, { issue: 'invalid' });
-        if (cursor !== null) {
+        const hasPage = query.has('page');
+        if (!match || (hasPage && cursor !== null) || query.size !== (hasPage || cursor !== null ? 2 : 1)) {
+          return reply(400, { issue: 'invalid' });
+        }
+        if (hasPage) {
+          page = Number(query.get('page'));
+          if (!validPage(page)) return reply(400, { issue: 'invalid' });
+        } else if (cursor !== null) {
           const pieces = /^([가-힣]{2})\.([1-9]\d{0,15})$/u.exec(cursor);
           if (!pieces || !Number.isSafeInteger(Number(pieces[2]))) return reply(400, { issue: 'invalid' });
           after = { name: pieces[1], checkedAt: Number(pieces[2]) };
         }
       } else if (query.size) {
         page = Number(query.get('page'));
-        if (query.size !== 1 || !Number.isSafeInteger(page) || page < 1 || page > Math.ceil(totalNames / candidatePageSize)) {
+        if (query.size !== 1 || !validPage(page)) {
           return reply(400, { issue: 'invalid' });
         }
       }
@@ -72,7 +79,8 @@ function createHandler(env = process.env, fetchImpl = fetch, makeStore = createN
         const key = env.NICKNAME_NEXON_API_KEY?.trim();
         const store = key && makeStore(key, env);
         if (!store) return reply(503, { issue: 'sharedUnavailable' });
-        return reply(200, isSearch ? await store.searchCandidates(match, after) : await store.overview(page));
+        if (!isSearch) return reply(200, await store.overview(page));
+        return reply(200, page ? await store.searchCandidatePage(match, page) : await store.searchCandidates(match, after));
       } catch {
         return reply(503, { issue: 'sharedUnavailable' });
       }

@@ -124,6 +124,35 @@ test('후보 검색은 읽은 구간을 이어 가며 초성과 받침 없는 �
   assert.equal((await request(handler, null, '/api/nickname-check?search=스&after=invalid')).status, 400);
 });
 
+test('후보 검색 페이지는 전체 일치 건수를 집계하고 해당 페이지의 최대 50개만 반환한다', async () => {
+  const now = Date.now();
+  const matching = Array.from({ length: 53 }, (_, index) => '슬' + String.fromCharCode('하'.charCodeAt(0) + index));
+  const names = [...Array.from({ length: 3990 }, (_, index) => nameAt(index)), ...matching];
+  const archive = createNicknameArchive(async ([command, , keyCount, , cutoff, after, , count]) => {
+    assert.equal(command, 'EVAL');
+    assert.equal(keyCount, 1);
+    assert.ok(cutoff < now);
+    const start = after ? names.indexOf(after) + 1 : 0;
+    return names.slice(start, start + count + 1).flatMap((name, index) => [name, String(now - start - index)]);
+  }, 'test');
+  const handler = createHandler({ NICKNAME_NEXON_API_KEY: 'test-key' },
+    async () => { throw new Error('Unexpected Nexon lookup'); }, () => archive);
+  const url = '/api/nickname-check?search=' + encodeURIComponent('ㅅㅎ') + '&page=';
+  for (const requested of [1, 2, 3]) {
+    const page = Math.min(2, requested);
+    const response = await request(handler, null, url + requested);
+    assert.equal(response.status, 200);
+    assert.deepEqual(response.body, {
+      names: matching.slice((page - 1) * 50, page * 50).map(name => ({ name })),
+      missing: 53, page, pages: 2
+    });
+  }
+  assert.deepEqual((await request(handler, null, '/api/nickname-check?search=쀍&page=1')).body,
+    { names: [], missing: 0, page: 1, pages: 1 });
+  assert.equal((await request(handler, null, url + '0')).status, 400);
+  assert.equal((await request(handler, null, url + '2&after=슬희.1234')).status, 400);
+});
+
 test('만료된 캐시의 조회 이력과 후보 기록을 받아 새 넥슨 요청 없이 응답한다', async () => {
   const env = { NICKNAME_NEXON_API_KEY: 'test-key' };
   const checkedAt = Date.now() - 3600000;

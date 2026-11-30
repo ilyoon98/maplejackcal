@@ -198,7 +198,10 @@ function createNicknameStore(apiKey, env = process.env, command = redisCommand(e
     return new Set(saved.map(index => results[index - 1].name));
   }
 
-  return { reserve, complete, randomBatch, overview: archive.overview, searchCandidates: archive.searchCandidates };
+  return {
+    reserve, complete, randomBatch, overview: archive.overview,
+    searchCandidates: archive.searchCandidates, searchCandidatePage: archive.searchCandidatePage
+  };
 }
 
 module.exports = { createNicknameStore };

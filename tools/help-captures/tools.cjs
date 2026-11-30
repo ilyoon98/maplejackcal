@@ -18,8 +18,12 @@ const recipes = {
       await page.clock.setFixedTime(new Date('2026-11-29T03:00:00Z'));
       await page.route('**/api/nickname-check?*', route => {
         const query = new URL(route.request().url()).searchParams;
-        if (query.has('search')) return route.fulfill({ json: { names: [{ name: '슬희' }], cursor: '' } });
         const page = Number(query.get('page')) || 1;
+        if (query.has('search')) {
+          const matching = ['슬희', ...Array.from({ length: 52 }, (_, index) => '슬' + String.fromCharCode('하'.charCodeAt(0) + index))];
+          const names = matching.slice((page - 1) * 50, page * 50).map(name => ({ name }));
+          return route.fulfill({ json: { names, missing: matching.length, page, pages: 2 } });
+        }
         const names = Array.from({ length: page === 1 ? 50 : 3 }, (_, i) => ({
           name: nickname.nameAt(10000 + (page - 1) * 50 + i),
           checkedAt: Date.parse('2026-11-29T02:30:00Z')
@@ -43,7 +47,9 @@ const recipes = {
       });
       await page.locator('#nicknameArchiveTerm').fill('ㅅㅎ');
       await page.getByText('슬희', { exact: true }).waitFor();
-      await shot('archive-search', ['#nicknameArchiveSearch', '#nicknameArchiveNames li']);
+      await shot('archive-search', ['#nicknameArchiveSearch', '#nicknameArchivePages'], {
+        crop: [page.locator('#nicknameArchiveNames li').nth(4)]
+      });
       await page.locator('#nicknameSearchTab').click();
       await page.locator('#nicknameNames').fill('예시, 가루\n온솔');
       await shot('direct', ['#nicknameNames'], { crop: ['label[for="nicknameNames"]'] });

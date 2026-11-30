@@ -53,7 +53,7 @@
 .nickname-page .nickname-archive-search { align-items: end; margin: 16px 0 8px; }
 .nickname-page .nickname-archive-search .nickname-field { flex: 1 1 11rem; max-width: 16rem; }
 .nickname-page #nicknameArchiveTerm::-webkit-search-cancel-button { display: none; }
-.nickname-page #nicknameArchiveMore { margin-top: 12px; }
+.nickname-page #nicknameArchiveRetry { margin-top: 12px; }
 .nickname-page .nickname-tabs {
   display: flex; gap: 8px; margin: 0 0 12px; border-block-end: 1px solid var(--ux-line);
 }
