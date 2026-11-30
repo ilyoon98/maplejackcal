@@ -125,10 +125,10 @@
     "image": "capture-guide/trade_margin_calc/sale.png",
     "highlights": [
       ".tm-field:has(#sellPrice)",
-      ".tm-field:has(#feePct)"
+      "#feeOptions"
     ],
     "width": 659,
-    "height": 524,
+    "height": 446,
     "viewport": {
       "width": 500,
       "height": 900
@@ -143,7 +143,7 @@
       "#verdictBox .tm-verdict-head"
     ],
     "width": 659,
-    "height": 563,
+    "height": 614,
     "viewport": {
       "width": 500,
       "height": 900

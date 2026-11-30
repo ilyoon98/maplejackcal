@@ -161,9 +161,9 @@ const recipes = {
   },
   'trade_margin_calc.html': {
     async capture(page, shot) {
-      await fill(page, [['#buyPrice','7000000'],['#qty','10'],['#extraCost','2000000'],['#sellPrice','8500000'],['#feePct','5']]);
+      await fill(page, [['#buyPrice','7000000'],['#qty','10'],['#extraCost','2000000'],['#sellPrice','8500000']]);
       await shot('settings', ['.tm-field:has(#buyPrice)', '.tm-field:has(#qty)']);
-      await shot('sale', ['.tm-field:has(#sellPrice)', '.tm-field:has(#feePct)']);
+      await shot('sale', ['.tm-field:has(#sellPrice)', '#feeOptions']);
       await shot('result', ['#breakEvenBox', '#verdictBox .tm-verdict-head']);
     }
   },
