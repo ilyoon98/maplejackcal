@@ -66,6 +66,46 @@ test('공유 탭을 열거나 목록을 새로고침하면 해당 파티의 자�
   assert.equal(p.doc.querySelector('.party-complete').getAttribute('aria-pressed'),'false');
  }finally{p.close();}
 });
+test('완료 조회가 실패하면 목록에서 다시 조회할 수 있고 다른 파티의 완료는 표시된다',async()=>{
+ const snapshots=[snapshot('첫번째'),snapshot('두번째')];
+ const parties=snapshots.map(s=>({id:s.characterName,name:s.characterName,bossId:'Will|Hard',members:[{character:{...s.character,ocid:'shared:'+s.characterName},rate:77}]}));
+ let fail=true;
+ const p=await boot('party_boss_scheduler',{key:'test-key',snapshots,parties,ownRows:snapshots.map(s=>({name:s.characterName,ocid:s.characterName})),fetchExtra:async url=>{
+  const ocid=new URL(url).searchParams.get('ocid');
+  if(fail&&ocid==='첫번째')return {ok:false,status:503,json:async()=>({})};
+  return {ok:true,json:async()=>({boss_contents:[{content_name:'윌',difficulty:'hard',clear_flag:true}]})};
+ }});
+ try{
+  const badges=()=>p.doc.querySelectorAll('#party-list .party-done-badge').length;
+  const status=p.doc.querySelector('#party-clear-status');
+  assert.equal(badges(),1);
+  assert.match(status.textContent,/조회 실패/);
+  fail=false;
+  p.doc.querySelector('#party-refresh-clears').click();await settle();
+  assert.equal(badges(),2);
+  assert.equal(status.textContent,'완료 상태 갱신 완료');
+ }finally{p.close();}
+});
+test('완료 조회 중 다른 탭에서 키를 바꾸면 새 키로 확인하고 뒤늦은 이전 응답을 무시한다',async()=>{
+ const s=snapshot();
+ const parties=[{id:'local',name:'로컬 파티',bossId:'Will|Hard',members:[{character:{...s.character,ocid:'shared:'+s.characterName},rate:77}]}];
+ const response=clear=>({ok:true,json:async()=>({boss_contents:[{content_name:'윌',difficulty:'hard',clear_flag:clear}]})});
+ const requested=[];let finishOld;
+ const p=await boot('party_boss_scheduler',{key:'old-key',snapshots:[s],parties,ownRows:[{name:s.characterName,ocid:'mine'}],fetchExtra:async(_url,options)=>{
+  const key=options.headers['x-nxopen-api-key'];requested.push(key);
+  if(key==='old-key')return new Promise(resolve=>{finishOld=resolve;});
+  return response(true);
+ }});
+ try{
+  assert.deepEqual(requested,['old-key']);
+  p.w.localStorage.setItem('nxopen_api_key','new-key');
+  p.w.dispatchEvent(new p.w.StorageEvent('storage',{key:'nxopen_api_key'}));await settle();
+  assert.deepEqual(requested,['old-key','new-key']);
+  assert(p.doc.querySelector('#party-list .party-done-badge'));
+  finishOld(response(false));await settle();
+  assert(p.doc.querySelector('#party-list .party-done-badge'));
+ }finally{p.close();}
+});
 test('저장된 캐릭터 선택 즉시 프로필과 배율을 열고 중복 열기·조건 확인 버튼 없이 저장한다',async()=>{
  const p=await boot('shared_boss_rates',{snapshots:[snapshot('다른사람'),snapshot('두번째캐릭터')]});try{
   assert.equal(p.doc.querySelector('#shared-open').hidden,false);assert.equal(p.doc.querySelectorAll('#shared-rows tr').length,2);assert(p.doc.querySelector('#shared-profile').textContent.includes('Lv. 285'));assert(p.doc.querySelector('#shared-profile img').src===image);

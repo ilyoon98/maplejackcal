@@ -26,9 +26,11 @@
     <button id="party-view-all" class="ux-button" type="button" aria-pressed="true">전체 파티</button>
     <button id="party-view-mine" class="ux-button" type="button" aria-pressed="false">내 캐릭터</button>
     <button id="party-open-filter" class="ux-button" type="button" aria-haspopup="dialog" aria-controls="party-filter-dialog">보스·계정·캐릭터 찾기</button>
+    <button id="party-refresh-clears" class="ux-button" type="button" aria-describedby="party-clear-status" hidden>완료 상태 새로고침</button>
   </div>
   <div class="party-view-controls party-view-state"><p id="party-view-count" class="party-note" role="status"></p><button id="party-clear-filter" class="ux-button" type="button" hidden><span id="party-active-filter"></span> <span aria-hidden="true">×</span></button></div>
   <p id="party-filter-status" class="boss-status" role="status"></p>
+  <p id="party-clear-status" class="boss-status" role="status"></p>
   <form id="party-create-form" class="card party-create-form" hidden>
     <div class="boss-section-head"><h2 id="party-form-title">새 파티</h2><button id="party-create-cancel" type="button">취소</button></div>
     <div class="party-form-grid">

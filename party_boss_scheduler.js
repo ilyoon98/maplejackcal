@@ -185,12 +185,13 @@
     try{var savedSort=win.localStorage.getItem(SORT_STORAGE);if(savedSort&&Array.from(el('party-sort').options).some(function(o){return o.value===savedSort;}))sortMode=savedSort;}catch(e){}
     el('party-sort').value=sortMode;
     // 직접 표시한 완료는 파티 ID별로 주기 키를 저장하고, 스케줄러 완료는 내 캐릭터 이름별로 메모리에만 둔다.
-    var manualDone={},apiClears=new Map(),clearsFetchedAt=new Map(),clearsKey='',clearsPending=null,mineCache=null;
+    var manualDone={},apiClears=new Map(),clearsKey='',clearsPending=null,mineCache=null;
     var savedDone=storage.read(COMPLETE_STORAGE);
     if(savedDone&&typeof savedDone==='object')manualDone=savedDone;
     function completion(p){
-      if(p.members.some(function(m){var set=apiClears.get(m.character.name);return set&&periodKey(p.bossId,set.at)===periodKey(p.bossId)&&set.has(p.bossId);}))return 'api';
-      return manualDone[p.id]===periodKey(p.bossId)?'manual':'';
+      var period=periodKey(p.bossId);
+      if(p.members.some(function(m){var result=apiClears.get(m.character.name);return result&&periodKey(p.bossId,result.at)===period&&result.bosses.has(p.bossId);}))return 'api';
+      return manualDone[p.id]===period?'manual':'';
     }
     function setManualDone(p,done){
       var next={},now=Date.now(),bosses=new Map(parties.concat(remoteParties).map(function(item){return [item.id,item.bossId];}));
@@ -204,32 +205,78 @@
       if(!storage.write(COMPLETE_STORAGE,next)){storageStatus('완료 표시를 브라우저에 저장하지 못했습니다.',true);return false;}
       manualDone=next;return true;
     }
-    async function loadClears(force){
+    function clearLookupStatus(message,error){
+      var note=el('party-clear-status');
+      if(note.textContent!==message)note.textContent=message;
+      note.classList.toggle('error',!!error);
+    }
+    function loadClears(force){
       var key=win.NexonKey&&win.NexonKey.get();
-      if(!key||!win.NexonCharacters){apiClears.clear();clearsFetchedAt.clear();return;}
-      if(clearsKey!==key){clearsKey=key;apiClears.clear();clearsFetchedAt.clear();mineCache=null;}
-      if(clearsPending)return clearsPending;
-      clearsPending=(async function(){
-        var api = new NexonApi(win.fetch.bind(win), function(){return key;});
-        if(force||!mineCache||Date.now()-mineCache.at>5*60e3){var rows=await win.NexonCharacters.fetch();if(key!==win.NexonKey.get())return;mineCache={at:Date.now(),rows:rows};}
-        var mine=mineCache.rows;
-        var names=new Set(parties.concat(remoteParties).flatMap(function(p){return p.members.map(function(m){return m.character.name;});}));
+      var button=el('party-refresh-clears');
+      button.hidden=!key||!win.NexonCharacters;
+      if(clearsKey!==key){
+        clearsKey=key;
+        if(clearsPending)clearsPending.abort.abort();
+        clearsPending=null;mineCache=null;
+        var hadClears=apiClears.size>0;apiClears.clear();
+        clearLookupStatus('');button.removeAttribute('aria-disabled');
+        if(hadClears)renderBoard();
+      }
+      if(button.hidden)return;
+      if(clearsPending)return clearsPending.promise;
+      var request={abort:new win.AbortController()};
+      clearsPending=request;
+      var currentRequest=function(){return clearsPending===request&&key===win.NexonKey.get();};
+      var signal=function(){return win.AbortSignal.any([request.abort.signal,win.AbortSignal.timeout(10000)]);};
+      var loading=function(){button.setAttribute('aria-disabled','true');clearLookupStatus('완료 상태 확인 중…');};
+      request.promise=(async function(){
         var changed=false;
-        for(var c of mine){
-          owned.add(c.name);
-          if(!names.has(c.name)||!c.ocid)continue;
-          var last=clearsFetchedAt.get(c.name)||0;if(!force&&Date.now()-last<5*60e3)continue;
-          try{
-            var state=await api.get('/scheduler/character-state',{ocid:c.ocid},{cache:'no-store',strictJson:true});
-            if(key!==win.NexonKey.get())return;
-            var set=schedulerClears(state,win.MapleBossDB),stamp=Date.now();
-            // 주기 키는 보스마다 다르므로 조회 시각을 남겨 두고 completion에서 해당 보스의 현재 주기와 비교한다.
-            set.at=stamp;apiClears.set(c.name,set);clearsFetchedAt.set(c.name,stamp);changed=true;
-          }catch(e){if(key!==win.NexonKey.get())return;clearsFetchedAt.set(c.name,Date.now());}
+        try{
+          if(force||!mineCache||Date.now()-mineCache.at>=5*60e3){
+            loading();
+            var rows=await win.NexonCharacters.fetch({key:key,signal:signal()});
+            if(!currentRequest())return;
+            mineCache={at:Date.now(),rows:rows};
+          }
+          var activeBosses=new Map();
+          parties.concat(remoteParties).forEach(function(p){p.members.forEach(function(m){
+            var name=m.character.name;
+            if(!activeBosses.has(name))activeBosses.set(name,new Set());
+            activeBosses.get(name).add(p.bossId);
+          });});
+          var targets=mineCache.rows.filter(function(c){owned.add(c.name);return c.ocid&&activeBosses.has(c.name);});
+          var api=new NexonApi(win.fetch.bind(win),function(){return key;}),failed=0;
+          for(var c of targets){
+            var previous=apiClears.get(c.name),at=Date.now();
+            var expired=previous&&Array.from(activeBosses.get(c.name)).some(function(id){return periodKey(id,previous.at)!==periodKey(id,at);});
+            if(!force&&previous&&!expired&&at-previous.at<5*60e3)continue;
+            if(expired)changed=true;
+            loading();
+            try{
+              var state=await api.get('/scheduler/character-state',{ocid:c.ocid},{cache:'no-store',strictJson:true,signal:signal()});
+              if(!currentRequest())return;
+              if(!Array.isArray(state?.boss_contents))throw new Error('SCHEDULER_RESPONSE_INVALID');
+              apiClears.set(c.name,{bosses:schedulerClears(state,win.MapleBossDB),at:at});
+              changed=true;
+            }catch(e){if(!currentRequest())return;failed++;}
+          }
+          if(failed)clearLookupStatus(failed===targets.length?'완료 상태 조회 실패':'일부 완료 상태 조회 실패',true);
+          else if(force)clearLookupStatus(targets.length?'완료 상태 갱신 완료':'자동 확인 대상 캐릭터 없음');
+          else if(button.hasAttribute('aria-disabled'))clearLookupStatus('');
+        }catch(e){
+          if(currentRequest())clearLookupStatus('내 캐릭터 목록 조회 실패',true);
+        }finally{
+          if(clearsPending===request){
+            clearsPending=null;button.removeAttribute('aria-disabled');
+            if(changed&&key===win.NexonKey.get())renderBoard();
+          }
         }
-        if(changed)renderBoard();
-      })().catch(function(){}).finally(function(){clearsPending=null;});
-      return clearsPending;
+      })();
+      return request.promise;
+    }
+    async function refreshPartyClears(){
+      if(clearsPending)await clearsPending.promise;
+      return loadClears();
     }
     function node(tag,cls,label){var n=doc.createElement(tag);if(cls)n.className=cls;if(label!=null)n.textContent=label;return n;}
     function status(message,error){el('party-search-status').textContent=message||'';el('party-search-status').classList.toggle('error',!!error);}
@@ -290,7 +337,7 @@
         if(request===remoteVersion){
           remoteLoading=false;updateScopeUI();if(scope==='shared')refreshBoard();
           // 진행 중인 로컬 조회가 새 공유 파티를 포함하지 않았을 수 있다.
-          if(clearsPending)await clearsPending;
+          if(clearsPending)await clearsPending.promise;
           if(request===remoteVersion)loadClears(forceClears);
         }
       }
@@ -621,11 +668,12 @@
     async function updateMembers(p,members){
       if(scope==='shared'){
         if(!p.canEdit||!await writeRemote('save',{...p,members:members},p.revision,storageStatus))return false;
-        refreshBoard();return true;
+      }else{
+        var next=parties.map(function(item){return item===p?{...p,members:members}:item;});
+        if(!persist(next))return false;
+        parties=next;
       }
-      var next=parties.map(function(item){return item===p?{...p,members:members}:item;});
-      if(!persist(next))return false;
-      parties=next;refreshBoard();return true;
+      refreshBoard();refreshPartyClears();return true;
     }
     function selectVisible(shown){
       if(wantedParty){
@@ -796,6 +844,7 @@
       });
     });
     el('party-refresh-shared').addEventListener('click',function(){loadRemote(true);});
+    el('party-refresh-clears').addEventListener('click',function(){if(!clearsPending)loadClears(true);});
     el('party-saved-character').addEventListener('change',function(){if(this.value)choose(this.value);else{profileVersion++;if(controller)controller.abort();current=null;renderPreview();renderBoard();}});
     el('party-reload-catalog').addEventListener('click',function(){ownSyncedKey='';portraitAttempts.clear();syncSaved();});
     el('party-boss').addEventListener('change',function(){draftStatus('');renderDraft();});
@@ -845,13 +894,16 @@
       }
       selected=p.id;closeEditor();
       if(!visible().includes(p)){view={value:'all',label:''};el('party-list-search').value='';filterStatus('');}
-      candidates();renderBoard();status('');repairPortraits(p);loadClears();
+      candidates();renderBoard();status('');repairPortraits(p);refreshPartyClears();
       storageStatus(scope==='shared'?'공유 목록에 파티를 저장했습니다.':original?'파티 변경사항을 저장했습니다.':p.name+' 파티를 만들었습니다.');
       doc.querySelector('.party-edit')?.focus();
     });
-    win.addEventListener('nexon-key-changed',function(){profileVersion++;if(controller)controller.abort();portraitAttempts.clear();if(current)choose(current.name);ownSyncedKey='';if(ownSyncPending)ownSyncPending.catch(function(){}).finally(function(){ownSyncedKey='';syncSaved();});else syncSaved();if(view.value==='mine')loadMine();loadClears(true).then(function(){renderBoard();});});
+    win.addEventListener('nexon-key-changed',function(){profileVersion++;if(controller)controller.abort();portraitAttempts.clear();if(current)choose(current.name);ownSyncedKey='';if(ownSyncPending)ownSyncPending.catch(function(){}).finally(function(){ownSyncedKey='';syncSaved();});else syncSaved();if(view.value==='mine')loadMine();loadClears();});
     function refresh(){syncSaved();if(scope==='shared')loadRemote();else loadClears();}
-    win.addEventListener('storage',function(e){if(e.key==='sharedBossRates.changed'||e.key===win.NexonKey.STORAGE_KEY)syncSaved();});
+    win.addEventListener('storage',function(e){
+      if(e.key==='sharedBossRates.changed'||e.key===win.NexonKey.STORAGE_KEY||e.key===null)syncSaved();
+      if(e.key===win.NexonKey.STORAGE_KEY||e.key===null){if(view.value==='mine')loadMine();loadClears();}
+    });
     // 내가 쓰는 계정을 바꾸면 내 캐릭터 필터를 다시 계산한다.
     function extraChanged(){if(view.value==='mine')loadMine();}
     win.addEventListener('storage',function(e){if(win.NexonCharacters&&e.key===win.NexonCharacters.EXTRA_KEY)extraChanged();});
