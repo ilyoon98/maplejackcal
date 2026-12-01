@@ -82,6 +82,7 @@
 .meso-goal .goal-opening .field { max-width: 320px; }
 .meso-goal #goal-balance-storage-error, .meso-goal #goal-diary-mode { margin-block: 8px; }
 .meso-goal .goal-diary form > .goal-fields { margin-bottom: 12px; }
+.meso-goal .goal-diary form > .goal-options { margin: 0 0 12px; }
 .meso-goal .goal-diary textarea {
   width: 100%;
   min-height: var(--ui-control-height);

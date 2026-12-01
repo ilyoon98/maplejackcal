@@ -196,6 +196,9 @@ const recipes = {
       await page.locator('#goal-diary-save').click();
       await page.getByRole('button', { name: '알림 닫기' }).click();
       await shot('diary', ['#goal-diary-save', '.goal-diary-entry-actions'], { crop: ['#goal-diary-list li'] });
+      await page.locator('#goal-diary-mode-closing').check();
+      await fill(page, [['#goal-diary-closing', '445000000']]);
+      await shot('closing', ['.field:has(#goal-diary-closing)'], { crop: ['#goal-diary-form fieldset'] });
     }
   },
   'hunting_calc.html': {

@@ -630,6 +630,20 @@
     "example": true
   },
   {
+    "page": "meso_goal.html",
+    "image": "capture-guide/meso_goal/closing.png",
+    "highlights": [
+      ".field:has(#goal-diary-closing)"
+    ],
+    "width": 659,
+    "height": 344,
+    "viewport": {
+      "width": 500,
+      "height": 900
+    },
+    "example": true
+  },
+  {
     "page": "nickname_lookup.html",
     "image": "capture-guide/nickname_lookup/archive-progress.png",
     "highlights": [

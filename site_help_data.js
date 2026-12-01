@@ -1335,6 +1335,14 @@ window.SiteHelpData = {
         "alt": "일지에 저장된 지출 5000만 메소와 기록 수정 및 삭제 버튼",
         "width": 659,
         "height": 237
+      },
+      {
+        "title": "마감 잔액으로 기록하기",
+        "image": "capture-guide/meso_goal/closing.png",
+        "text": "마감 잔액을 적고 차액을 보세요.",
+        "alt": "마감 잔액 4억 4500만 메소와 순증가 9500만 메소",
+        "width": 659,
+        "height": 344
       }
     ]
   },
