@@ -12,7 +12,9 @@ async function boot(page,{snapshots=[snapshot()],accounts=[],key='',fetchExtra,s
  w.HTMLDialogElement.prototype.close=function(){this.open=false;this.dispatchEvent(new w.Event('close'));};
  if(parties.length)w.localStorage.setItem('partyBossScheduler.v1',JSON.stringify({parties}));
  if(completed)w.localStorage.setItem('partyBossScheduler.completed.v1',completed);
- w.fetch=async(url,options={})=>{calls.push({url,options});if(url==='/api/boss-rates'){
+ w.fetch=async function(url,options={}){
+  if(this!==undefined&&this!==w)throw new TypeError('Illegal invocation');
+  calls.push({url,options});if(url==='/api/boss-rates'){
    if(options.method==='POST'){const b=JSON.parse(options.body);if(b.action==='delete'){values=values.filter(s=>s.characterName!==b.characterName);return {ok:true,json:async()=>({deleted:true})};}if(b.action==='accounts'){registry=b.accounts;return {ok:true,json:async()=>({accounts:registry,accountRevision:'accounts-v2'})};}const saved={...b.snapshot,revision:'v2'};values=values.filter(s=>s.characterName!==saved.characterName).concat(saved);return {ok:true,json:async()=>({snapshot:saved})};}
    return {ok:true,json:async()=>({schemaVersion:1,persistent:true,snapshots:structuredClone(values),accounts:structuredClone(registry),accountRevision:registry.length?'accounts-v1':''})};
   }if(fetchExtra)return fetchExtra(url,options);throw new Error('Unexpected network request: '+url);
@@ -474,6 +476,32 @@ test('잘못 넣은 캐릭터는 확인 후 공용 배율과 계정 소속에서
   assert.deepEqual(posts[1].accounts[0].characters.map(c=>c.name),['남길캐릭터']);
   assert(![...p.doc.querySelector('#shared-character').options].some(o=>o.value==='잘못넣음'));
   assert.match(p.doc.querySelector('#shared-status').textContent,/잘못넣음 캐릭터를 공용 배율에서 삭제했습니다/);
+ }finally{p.close();}
+});
+test('검색한 새 캐릭터의 식별자와 기본 정보를 조회하고 공용 배율에 저장한다',async()=>{
+ const name='새캐릭터';
+ const p=await boot('shared_boss_rates',{snapshots:[],key:'test-key',fetchExtra:async(url,options)=>{
+  const request=new URL(url);
+  assert.equal(request.origin,'https://open.api.nexon.com');
+  assert.equal(options.headers['x-nxopen-api-key'],'test-key');
+  if(request.pathname==='/maplestory/v1/id'){
+   assert.equal(request.searchParams.get('character_name'),name);
+   return {ok:true,json:async()=>({ocid:'new-ocid'})};
+  }
+  assert.equal(request.pathname,'/maplestory/v1/character/basic');
+  assert.equal(request.searchParams.get('ocid'),'new-ocid');
+  return {ok:true,json:async()=>({character_name:name,world_name:'루나',character_class:'히어로',character_level:285,character_image:image})};
+ }});try{
+  type(p.w,'shared-nickname',name);
+  p.doc.querySelector('#shared-open').dispatchEvent(new p.w.Event('submit',{cancelable:true}));await settle();
+  assert.match(p.doc.querySelector('#shared-profile').textContent,/새캐릭터.*루나.*Lv\. 285/);
+  p.doc.querySelector('#shared-add').click();
+  p.doc.querySelector('#shared-rows input').value='77';
+  p.doc.querySelector('#shared-rows input').dispatchEvent(new p.w.Event('input'));
+  p.doc.querySelector('#shared-save').click();await settle();
+  const saved=p.calls.find(c=>c.url==='/api/boss-rates'&&c.options.method==='POST');
+  assert.equal(JSON.parse(saved.options.body).snapshot.character.name,name);
+  assert.match(p.doc.querySelector('#shared-save-state').textContent,/저장 완료/);
  }finally{p.close();}
 });
 test('새 캐릭터 조회가 실패하면 저장을 막고 등록된 캐릭터는 그대로 저장할 수 있다',async()=>{

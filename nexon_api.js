@@ -22,7 +22,9 @@
       if (!key) throw new Error('API_KEY_REQUIRED');
       if (signal?.aborted) throw new DOMException('Aborted', 'AbortError');
 
-      const response = await this.#fetch(NexonApi.url(path, params), {
+      // Native browser fetch cannot be called with a NexonApi instance as its receiver.
+      const fetchImpl = this.#fetch;
+      const response = await fetchImpl(NexonApi.url(path, params), {
         headers: { 'x-nxopen-api-key': key }, signal, cache
       });
       let body = null;
