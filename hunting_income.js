@@ -87,7 +87,7 @@
 
     scheduleFor(cost) {
       if ((typeof cost !== 'bigint' && !Number.isFinite(cost)) || cost < 0) return null;
-      if (cost === 0 || cost === 0n) return { minutes: 0n, days: 0n, dailyMinutes: 0n, lastDayMinutes: 0n };
+      if (cost === 0 || cost === 0n) return { minutes: 0n, days: 0n };
       if (this.sessionMeso <= 0) return null;
 
       const [target, income] = ratio(cost, this.sessionMeso);
@@ -95,12 +95,9 @@
       // Both ratios are in sessions. Compare them over a common denominator.
       const targetSessions = target * pureMeso;
       const dailySessions = limit * income;
-      const fullDays = (targetSessions - 1n) / dailySessions;
       return {
         minutes: minutesFor(target, income),
-        days: fullDays + 1n,
-        dailyMinutes: minutesFor(limit, pureMeso),
-        lastDayMinutes: minutesFor(targetSessions - fullDays * dailySessions, income * pureMeso)
+        days: (targetSessions + dailySessions - 1n) / dailySessions
       };
     }
 

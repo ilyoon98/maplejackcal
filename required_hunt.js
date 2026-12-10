@@ -20,19 +20,17 @@
         this.innerHTML = `<span class="required-hunt-total">
           <a class="required-hunt-label" href="hunting_calc.html#hunting-settings" title="사냥 설정"><img src="icons/craft/소형재물획득의비약.webp" width="20" height="20" alt="">필요 재획</a>
           <strong class="required-hunt-count"></strong>
-          <small class="required-hunt-note"><span class="required-hunt-continuous">메제 없이</span> <span class="required-hunt-time"></span></small>
+          <small class="required-hunt-note required-hunt-unavailable" hidden>사냥 수입 0메소</small>
         </span>
-        <span class="required-hunt-cap">
-          <span class="required-hunt-note">메제 시 종료</span>
-          <strong class="required-hunt-days"></strong>
-          <small class="required-hunt-note required-hunt-schedule" hidden></small>
+        <span class="required-hunt-comparison">
+          <span class="required-hunt-metric">메제 없이 <strong class="required-hunt-time"></strong></span>
+          <span class="required-hunt-metric">메제 시 종료 <strong class="required-hunt-days"></strong></span>
         </span>`;
         this.count = this.querySelector('.required-hunt-count');
         this.time = this.querySelector('.required-hunt-time');
-        this.continuous = this.querySelector('.required-hunt-continuous');
-        this.cap = this.querySelector('.required-hunt-cap');
+        this.comparison = this.querySelector('.required-hunt-comparison');
+        this.unavailable = this.querySelector('.required-hunt-unavailable');
         this.days = this.querySelector('.required-hunt-days');
-        this.schedule = this.querySelector('.required-hunt-schedule');
       }
       this.render();
     }
@@ -49,21 +47,17 @@
 
       const sessions = income.sessionsFor(meso);
       const estimate = income.scheduleFor(meso);
-      this.continuous.hidden = this.cap.hidden = estimate === null;
+      this.comparison.hidden = estimate === null;
+      this.unavailable.hidden = estimate !== null;
       if (estimate === null) {
         this.count.textContent = '—';
-        this.time.textContent = '사냥 수입 0메소';
         return;
       }
 
-      const { minutes, days, dailyMinutes, lastDayMinutes } = estimate;
+      const { minutes, days } = estimate;
       this.count.textContent = `${number.format(sessions)}재획`;
       this.time.textContent = formatMinutes(minutes, days > 0n);
-      this.days.textContent = days === 0n ? '0일' : `${number.format(days)}일차 달성`;
-      this.schedule.hidden = days <= 1n;
-      if (days > 1n) {
-        this.schedule.textContent = `하루 ${formatMinutes(dailyMinutes, true)} · 마지막 날 ${formatMinutes(lastDayMinutes, true)}`;
-      }
+      this.days.textContent = days === 0n ? '0일' : `${number.format(days)}일차`;
     }
   }
 

@@ -80,14 +80,13 @@ test('필요 재획은 30분 단위로 올림하며 장신구의 큰 정수 금�
 test('메제는 순메소 기준, 사냥 수입에는 버프와 조각 판매액 반영', () => {
   const income = new HuntingIncome(HuntingIncome.defaults);
   assert.deepEqual(income.scheduleFor(30000000000n), {
-    minutes: 7266n, days: 25n, dailyMinutes: 302n, lastDayMinutes: 25n
+    minutes: 7266n, days: 25n
   });
 
   const mesoOnly = new HuntingIncome({ ...HuntingIncome.defaults, fragmentPrice: 0 });
   const dailyIncome = 630000000n;
   assert.equal(mesoOnly.scheduleFor(dailyIncome).days, 1n);
   assert.equal(mesoOnly.scheduleFor(dailyIncome + 1n).days, 2n);
-  assert.equal(mesoOnly.scheduleFor(dailyIncome + 1n).lastDayMinutes, 0n);
   assert.equal(mesoOnly.scheduleFor(dailyIncome * 10000000000000000n).days, 10000000000000000n);
   assert.equal(mesoOnly.scheduleFor(0).days, 0n);
   assert.equal(new HuntingIncome({ ...HuntingIncome.defaults, sixMinuteKills: 0 }).scheduleFor(1), null);
