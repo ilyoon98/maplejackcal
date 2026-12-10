@@ -2,6 +2,7 @@
   'use strict';
 
   const rewardMinutes = 30;
+  const dailyPureMesoLimit = 210_000_000; // 290레벨 캐릭터 기준
   const storageKey = 'hunting.settings.v1';
   const buffs = Object.freeze({
     wealthElixir: Object.freeze({ drop: 20, finalMeso: 20 }),
@@ -19,10 +20,26 @@
     return { units: BigInt(whole + fraction), exponent: Number(exponent) - fraction.length };
   }
 
+  function ratio(dividend, divisor) {
+    const left = decimal(dividend);
+    const right = decimal(divisor);
+    const difference = left.exponent - right.exponent;
+    return [
+      left.units * 10n ** BigInt(Math.max(0, difference)),
+      right.units * 10n ** BigInt(Math.max(0, -difference))
+    ];
+  }
+
+  function minutesFor(numerator, denominator) {
+    const minutes = numerator * BigInt(rewardMinutes);
+    return minutes < denominator ? 0n : (2n * minutes + denominator) / (2n * denominator);
+  }
+
   class HuntingIncome {
     static defaults = defaults;
     static buffs = buffs;
     static sessionMinutes = rewardMinutes;
+    static dailyPureMesoLimit = dailyPureMesoLimit;
     static storageKey = storageKey;
 
     constructor(settings) {
@@ -64,12 +81,27 @@
       if (this.sessionMeso <= 0) return null;
 
       // Keep integer prices exact, including accessory prices beyond Number.MAX_SAFE_INTEGER.
-      const target = decimal(cost);
-      const income = decimal(this.sessionMeso);
-      const difference = target.exponent - income.exponent;
-      const numerator = target.units * 10n ** BigInt(Math.max(0, difference));
-      const denominator = income.units * 10n ** BigInt(Math.max(0, -difference));
+      const [numerator, denominator] = ratio(cost, this.sessionMeso);
       return (numerator + denominator - 1n) / denominator;
+    }
+
+    scheduleFor(cost) {
+      if ((typeof cost !== 'bigint' && !Number.isFinite(cost)) || cost < 0) return null;
+      if (cost === 0 || cost === 0n) return { minutes: 0n, days: 0n, dailyMinutes: 0n, lastDayMinutes: 0n };
+      if (this.sessionMeso <= 0) return null;
+
+      const [target, income] = ratio(cost, this.sessionMeso);
+      const [limit, pureMeso] = ratio(dailyPureMesoLimit, this.rewards.pure);
+      // Both ratios are in sessions. Compare them over a common denominator.
+      const targetSessions = target * pureMeso;
+      const dailySessions = limit * income;
+      const fullDays = (targetSessions - 1n) / dailySessions;
+      return {
+        minutes: minutesFor(target, income),
+        days: fullDays + 1n,
+        dailyMinutes: minutesFor(limit, pureMeso),
+        lastDayMinutes: minutesFor(targetSessions - fullDays * dailySessions, income * pureMeso)
+      };
     }
 
     static loadSettings() {
