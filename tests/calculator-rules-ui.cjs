@@ -246,8 +246,12 @@ const { pathToFileURL } = require('node:url');
       assert.deepEqual(await page.locator('#sim-totals dt, #sim-hunt .required-hunt-label').allTextContents(), ['가상 지출', '전체 시도', '필요 재획']);
       const huntCount = page.locator('#sim-hunt .required-hunt-count');
       const huntTime = page.locator('#sim-hunt .required-hunt-time');
+      const huntDays = page.locator('#sim-hunt .required-hunt-days');
+      const huntSchedule = page.locator('#sim-hunt .required-hunt-schedule');
       assert.equal(await huntCount.innerText(), '0재획');
       assert.equal(await huntTime.innerText(), '0분');
+      assert.equal(await huntDays.innerText(), '0일');
+      assert.equal(await huntSchedule.isVisible(), false);
       assert.equal(await page.locator('#sim-resets').count(), 0);
       await page.waitForFunction(() => document.querySelector('#sim-hunt img').naturalWidth > 0);
       assert.deepEqual(await page.locator('#sim-fields h2').allTextContents(), ['증폭', '잠재능력 등급', '목표 옵션']);
@@ -266,7 +270,9 @@ const { pathToFileURL } = require('node:url');
       await page.waitForFunction(() => document.getElementById('sim-spend-rank').textContent === '상위 5%');
       assert.equal(await page.locator('#sim-spend').innerText(), '5억 메소');
       assert.equal(await huntCount.innerText(), '5재획');
-      assert.equal(await huntTime.innerText(), '2시간 30분');
+      assert.equal(await huntTime.innerText(), '2시간 34분');
+      assert.equal(await huntDays.innerText(), '1일차 달성');
+      assert.equal(await huntSchedule.isVisible(), false);
       assert.equal(await page.locator('#sim-attempts-rank').innerText(), '상위 5%');
       assert.equal(await page.locator('#sim-ether .actual-metric-percentile').innerText(), '상위 5%');
       assert.equal(await page.locator('#sim-ether .soul-sim-pity').count(), 0);
@@ -275,7 +281,9 @@ const { pathToFileURL } = require('node:url');
       await page.waitForFunction(() => document.getElementById('sim-spend-rank').textContent === '상위 100%');
       assert.equal(await page.locator('#sim-spend').innerText(), '130억 메소');
       assert.equal(await huntCount.innerText(), '133재획');
-      assert.equal(await huntTime.innerText(), '2일 18시간 30분');
+      assert.equal(await huntTime.innerText(), '2일 18시간 43분');
+      assert.equal(await huntDays.innerText(), '14일차 달성');
+      assert.match(await huntSchedule.innerText(), /^하루 5시간 2분 · 마지막 날 /);
       assert.equal(await page.locator('#sim-attempts').innerText(), '26회');
       assert.equal(await page.locator('#sim-ether strong').innerText(), '26개');
       assert.equal(await page.locator('#sim-attempts-rank').innerText(), '상위 100%');
@@ -303,6 +311,14 @@ const { pathToFileURL } = require('node:url');
       }
       await open('soul_play');
       await verifySimulationGoalEditor(page);
+
+      await open('cube_calc');
+      const cubeHunt = page.locator('#cube-hunt');
+      await cubeHunt.evaluate(element => element.setAttribute('meso', '30000000000'));
+      assert.equal(await cubeHunt.locator('.required-hunt-count').innerText(), '308재획');
+      assert.equal(await cubeHunt.locator('.required-hunt-time').innerText(), '6일 9시간 59분');
+      assert.equal(await cubeHunt.locator('.required-hunt-days').innerText(), '31일차 달성');
+      assert.equal(await cubeHunt.locator('.required-hunt-schedule').innerText(), '하루 5시간 2분 · 마지막 날 3시간 7분');
     }
     await open('flame_calc');
     assert.deepEqual(errors, []);
@@ -395,7 +411,7 @@ async function verifySimulationGoalEditor(page) {
   assert.equal(await page.locator('#sim-attempts').innerText(), '1회');
   assert.equal(await page.locator('#sim-spend').innerText(), '8800만 메소');
   assert.equal(await page.locator('#sim-hunt .required-hunt-count').innerText(), '1재획');
-  assert.equal(await page.locator('#sim-hunt .required-hunt-time').innerText(), '30분');
+  assert.equal(await page.locator('#sim-hunt .required-hunt-time').innerText(), '27분');
   assert.match(await page.locator('#sim-spend-rank').innerText(), /상위/);
   assert.equal(await page.locator('#sim-option-attempts strong').innerText(), '1회');
   assert.equal(await page.locator('#sim-option-attempts .actual-metric-percentile').innerText(),
